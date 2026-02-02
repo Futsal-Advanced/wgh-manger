@@ -1,0 +1,138 @@
+// 사용자 Role
+export type UserRole = 'admin' | 'coaching_staff'
+
+// 사용자
+export interface User {
+  id: string
+  name: string
+  email: string
+  role: UserRole
+  profileImage?: string
+  branchPermissions: string[] // 권한 있는 지점 ID 목록
+}
+
+// 지점
+export interface Branch {
+  id: string
+  name: string
+  address?: string
+  isActive: boolean
+  createdAt: string
+}
+
+// 팀
+export interface Team {
+  id: string
+  name: string
+  branchId: string
+  memberCount: number
+  isActive: boolean
+  createdAt: string
+}
+
+// 회원 포지션
+export type Position = 'GK' | 'DF' | 'MF' | 'FW' | 'NONE'
+
+// 회원 상태
+export type MemberStatus = 'active' | 'inactive' | 'pending'
+
+// 회원
+export interface Member {
+  id: string
+  name: string
+  phone?: string
+  email?: string
+  role: 'member' | 'trial'
+  branchId?: string
+  teamId?: string
+  uniformNumber?: number
+  position: Position
+  remainingCredits: number
+  creditExpiresAt?: string
+  status: MemberStatus
+  joinedAt: string
+  profileImage?: string
+}
+
+// 수업 유형
+export type ClassType = 'team' | 'open'
+
+// 수업 상태
+export type ClassStatus = 'recruiting' | 'closed' | 'cancelled'
+
+// 수업
+export interface Class {
+  id: string
+  title: string
+  type: ClassType
+  branchId?: string
+  teamId?: string
+  startTime: string
+  endTime: string
+  maxCapacity: number
+  currentCount: number
+  waitlistCount: number
+  status: ClassStatus
+  location?: string
+  coachId?: string
+  coachName?: string
+  notice?: string
+  memo?: string
+  createdAt: string
+}
+
+// 수업 참가자
+export interface ClassParticipant {
+  id: string
+  classId: string
+  memberId: string
+  memberName: string
+  status: 'confirmed' | 'waitlist' | 'cancelled'
+  joinedAt: string
+  cancelReason?: string
+}
+
+// 코칭스텝
+export interface Staff {
+  id: string
+  name: string
+  email: string
+  phone?: string
+  branchPermissions: string[]
+  isActive: boolean
+  invitedAt: string
+  joinedAt?: string
+}
+
+// 감사 로그 타입
+export type AuditLogType =
+  | 'class_cancelled'
+  | 'capacity_changed'
+  | 'team_assignment'
+  | 'credit_changed'
+  | 'permission_changed'
+
+// 감사 로그
+export interface AuditLog {
+  id: string
+  type: AuditLogType
+  actorId: string
+  actorName: string
+  targetType: 'class' | 'member' | 'staff' | 'team'
+  targetId: string
+  targetName: string
+  oldValue?: string
+  newValue?: string
+  description: string
+  createdAt: string
+}
+
+// 수강권 사용 이력
+export interface CreditHistory {
+  id: string
+  memberId: string
+  change: number
+  reason: string
+  classId?: string
+  createdAt: string
+}
