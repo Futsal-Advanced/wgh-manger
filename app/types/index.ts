@@ -1,14 +1,43 @@
-// 사용자 Role
-export type UserRole = 'admin' | 'coaching_staff'
+// 사용자 Role (백엔드 API 기준)
+export type UserRole = 'ADMIN' | 'COACH' | 'MEMBER'
+
+// 포지션 (풋살 기준)
+export type Position = 'FIXO' | 'ALA' | 'PIVO'
 
 // 사용자
 export interface User {
-  id: string
+  id: number
+  kakaoId: number
   name: string
-  email: string
   role: UserRole
-  profileImage?: string
-  branchPermissions: string[] // 권한 있는 지점 ID 목록
+  teamId?: number
+  uniformNumber?: number
+  position?: Position
+  profileCompleted: boolean
+}
+
+// 카카오 인증 응답
+export interface KakaoAuthResponse {
+  id: number
+  onboardingRequired: boolean
+  accessToken: string
+  refreshToken: string
+  tokenType: string
+  accessTokenExpiresIn: number
+  refreshTokenExpiresIn: number
+}
+
+// 온보딩 데이터
+export interface OnboardingData {
+  position?: Position
+  uniformNumber?: number
+}
+
+// API 응답 래퍼
+export interface ApiResponse<T> {
+  code: number
+  message: string
+  data: T
 }
 
 // 지점

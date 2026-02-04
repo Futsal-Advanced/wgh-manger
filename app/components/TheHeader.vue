@@ -107,7 +107,7 @@ const handleLogout = async () => {
           >
             <div class="px-4 py-2 border-b border-gray-100">
               <p class="text-sm font-medium text-gray-900">{{ user?.name }}</p>
-              <p class="text-xs text-gray-500">{{ user?.email }}</p>
+              <p class="text-xs text-gray-500">{{ user?.role }}</p>
             </div>
             <button
               class="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2"

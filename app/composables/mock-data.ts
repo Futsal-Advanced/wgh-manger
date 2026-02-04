@@ -1,13 +1,15 @@
 import type { Branch, Team, Member, Class, ClassParticipant, Staff, AuditLog, CreditHistory, User } from '~/types'
 
-// 현재 로그인한 사용자 목업
+// 현재 로그인한 사용자 목업 (더 이상 사용하지 않음 - 백엔드 API 사용)
 export const mockCurrentUser: User = {
-  id: 'user-1',
+  id: 1,
+  kakaoId: 123456789,
   name: '김관리',
-  email: 'admin@wgh.com',
-  role: 'admin',
-  profileImage: '',
-  branchPermissions: ['branch-1', 'branch-2', 'branch-3'],
+  role: 'ADMIN',
+  teamId: 1,
+  uniformNumber: 99,
+  position: 'FIXO',
+  profileCompleted: true,
 }
 
 // 지점 목업 데이터

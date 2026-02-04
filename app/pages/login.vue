@@ -3,7 +3,11 @@ definePageMeta({
   layout: 'auth',
 })
 
-const { login, isLoading } = useAuth()
+const { loginWithKakao, isLoading } = useAuth()
+
+const handleLogin = async () => {
+  await loginWithKakao()
+}
 </script>
 
 <template>
@@ -22,7 +26,7 @@ const { login, isLoading } = useAuth()
       <button
         class="w-full flex items-center justify-center gap-3 bg-[#FEE500] text-[#191919] font-medium py-3 px-4 rounded-xl hover:bg-[#FDD835] transition-colors disabled:opacity-50"
         :disabled="isLoading"
-        @click="login"
+        @click="handleLogin"
       >
         <!-- Kakao Icon -->
         <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
