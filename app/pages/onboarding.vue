@@ -1,23 +1,22 @@
 <script setup lang="ts">
-import type { OnboardingData } from '~/types'
+import type { OnboardingData } from '~/types';
 
 definePageMeta({
   layout: 'auth',
-  middleware: 'auth',
-})
+});
 
-const { completeOnboarding, isLoading } = useAuth()
-const error = ref('')
+const { completeOnboarding, isLoading } = useAuth();
+const error = ref('');
 
 const handleSubmit = async (data: OnboardingData) => {
   try {
-    error.value = ''
-    await completeOnboarding(data)
+    error.value = '';
+    await completeOnboarding(data);
   } catch (err) {
-    console.error('Onboarding error:', err)
-    error.value = '정보 저장 중 오류가 발생했습니다.'
+    console.error('Onboarding error:', err);
+    error.value = '정보 저장 중 오류가 발생했습니다.';
   }
-}
+};
 </script>
 
 <template>
@@ -38,10 +37,7 @@ const handleSubmit = async (data: OnboardingData) => {
       </div>
 
       <!-- User Info Form Component -->
-      <UserInfoForm
-        :is-loading="isLoading"
-        @submit="handleSubmit"
-      >
+      <UserInfoForm :is-loading="isLoading" @submit="handleSubmit">
         <template #submit-button>
           {{ isLoading ? '저장 중...' : '시작하기' }}
         </template>
