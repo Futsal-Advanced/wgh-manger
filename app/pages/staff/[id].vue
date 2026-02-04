@@ -5,7 +5,7 @@ const route = useRoute()
 const staffId = Number(route.params.id)
 
 const { isAdmin } = useAuth()
-const { getStaffById, updateStaff, activateStaff, deactivateStaff } = useStaff()
+const { getStaffById, updateStaffRole, updateStaffTeams, activateStaff, deactivateStaff } = useStaff()
 const { activeTeams, loadTeams } = useBranches()
 
 const staffMember = ref<Staff | null>(null)
@@ -100,11 +100,27 @@ const handleSave = async () => {
 
   try {
     isSaving.value = true
-    const updated = await updateStaff(staffId, {
-      role: editForm.value.role,
-      teamIds: editForm.value.teamIds,
-    })
-    staffMember.value = updated
+
+    // Role 변경
+    if (editForm.value.role !== staffMember.value.role) {
+      const updated = await updateStaffRole(staffId, editForm.value.role)
+      staffMember.value = updated
+    }
+
+    // 팀 배정 변경
+    const currentTeamIds = staffMember.value.teams?.map(t => t.id) || []
+    const hasTeamChanges = JSON.stringify([...editForm.value.teamIds].sort()) !== JSON.stringify([...currentTeamIds].sort())
+
+    if (hasTeamChanges) {
+      try {
+        const updated = await updateStaffTeams(staffId, editForm.value.teamIds)
+        staffMember.value = updated
+      } catch (error) {
+        console.error('팀 배정 실패:', error)
+        alert('Role은 저장되었으나 팀 배정 중 오류가 발생했습니다. (API 확인 필요)')
+      }
+    }
+
     isEditMode.value = false
     alert('권한이 저장되었습니다.')
   } catch (error) {

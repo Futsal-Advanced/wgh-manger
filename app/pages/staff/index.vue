@@ -2,16 +2,21 @@
 import type { UserRole, Staff } from '~/types'
 
 const { isAdmin } = useAuth()
-const { staffList, activeStaff, inactiveStaff, pendingStaff, loadStaff, activateStaff, deactivateStaff } = useStaff()
+const { staffList, activeStaff, inactiveStaff, pendingStaff, loadStaff, activateStaff, deactivateStaff, totalPages, currentPage } = useStaff()
 const { activeTeams, loadTeams } = useBranches()
 
-// 권한 체크
+// 검색 필터
+const searchKeyword = ref('')
+const searchTeamId = ref<number | null>(null)
+
+// 권한 체크 및 초기 로드
 onMounted(async () => {
   if (!isAdmin.value) {
     await navigateTo('/dashboard')
     return
   }
-  await Promise.all([loadStaff(), loadTeams()])
+  await loadTeams()
+  await handleSearch()
 })
 
 // 탭 상태
@@ -61,6 +66,37 @@ const getTeamNames = (teams: Staff['teams']) => {
   return teams.map(t => t.name).join(', ')
 }
 
+// 검색 실행
+const handleSearch = async (page = 0) => {
+  // 탭별 role 필터
+  let roleFilter: UserRole | undefined
+  if (activeTab.value === 'pending') {
+    roleFilter = 'PENDING'
+  } else if (activeTab.value === 'active' || activeTab.value === 'inactive') {
+    // COACH와 ADMIN을 조회하고, 클라이언트에서 isActive로 필터링
+    // API가 단일 role만 지원하므로, 두 번 호출하거나 전체 조회 필요
+    // 일단 role 필터 없이 전체 조회
+    roleFilter = undefined
+  }
+
+  await loadStaff({
+    keyword: searchKeyword.value || undefined,
+    teamId: searchTeamId.value || undefined,
+    role: roleFilter,
+    page,
+  })
+}
+
+// 탭 변경 시 검색
+watch(activeTab, () => {
+  handleSearch()
+})
+
+// 페이지 변경
+const handlePageChange = (page: number) => {
+  handleSearch(page)
+}
+
 // 활성화/비활성화 처리
 const isProcessing = ref(false)
 const handleToggleStatus = async (staff: Staff) => {
@@ -76,7 +112,7 @@ const handleToggleStatus = async (staff: Staff) => {
     } else {
       await activateStaff(staff.id)
     }
-    await loadStaff()
+    await handleSearch(currentPage.value)
   } catch (error) {
     alert(`${action} 처리 중 오류가 발생했습니다.`)
   } finally {
@@ -88,10 +124,42 @@ const handleToggleStatus = async (staff: Staff) => {
 <template>
   <div class="space-y-4">
     <!-- 헤더 -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div class="space-y-4">
       <div>
         <h1 class="text-2xl font-bold text-gray-900">코칭스텝 관리</h1>
         <p class="text-sm text-gray-500 mt-1">코칭스텝의 권한과 팀 배정을 관리합니다</p>
+      </div>
+
+      <!-- 검색 필터 -->
+      <div class="card p-4">
+        <div class="flex flex-col sm:flex-row gap-3">
+          <div class="flex-1">
+            <input
+              v-model="searchKeyword"
+              type="text"
+              placeholder="이름으로 검색..."
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              @keyup.enter="handleSearch()"
+            />
+          </div>
+          <div class="sm:w-48">
+            <select
+              v-model="searchTeamId"
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+            >
+              <option :value="null">전체 팀</option>
+              <option v-for="team in activeTeams" :key="team.id" :value="team.id">
+                {{ team.name }}
+              </option>
+            </select>
+          </div>
+          <button
+            class="btn btn-primary whitespace-nowrap"
+            @click="handleSearch()"
+          >
+            검색
+          </button>
+        </div>
       </div>
     </div>
 
@@ -187,6 +255,29 @@ const handleToggleStatus = async (staff: Staff) => {
           <p v-if="activeTab === 'pending'">승인 대기 중인 스텝이 없습니다</p>
           <p v-else-if="activeTab === 'active'">활성 스텝이 없습니다</p>
           <p v-else>비활성 스텝이 없습니다</p>
+        </div>
+      </div>
+
+      <!-- 페이지네이션 -->
+      <div v-if="totalPages > 1" class="p-4 border-t border-gray-100">
+        <div class="flex items-center justify-center gap-2">
+          <button
+            class="btn btn-outline text-sm"
+            :disabled="currentPage === 0"
+            @click="handlePageChange(currentPage - 1)"
+          >
+            이전
+          </button>
+          <span class="text-sm text-gray-600">
+            {{ currentPage + 1 }} / {{ totalPages }}
+          </span>
+          <button
+            class="btn btn-outline text-sm"
+            :disabled="currentPage >= totalPages - 1"
+            @click="handlePageChange(currentPage + 1)"
+          >
+            다음
+          </button>
         </div>
       </div>
     </div>

@@ -42,21 +42,36 @@ export interface ApiResponse<T> {
 
 // 지점
 export interface Branch {
-  id: string
+  id: number
   name: string
   address?: string
-  isActive: boolean
   createdAt: string
+  updatedAt?: string
 }
 
 // 팀
 export interface Team {
-  id: string
+  id: number
   name: string
-  branchId: string
-  memberCount: number
-  isActive: boolean
+  branchId?: number
+  branchName?: string
+  branchAddress?: string
+  memberCount?: number
   createdAt: string
+  updatedAt?: string
+}
+
+// 페이지네이션 정보
+export interface PageInfo {
+  page: number
+  size: number
+  hasNext: boolean
+}
+
+// 페이지네이션 응답
+export interface PaginatedResponse<T> {
+  items: T[]
+  pageInfo: PageInfo
 }
 
 // 회원 포지션
