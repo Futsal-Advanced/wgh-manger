@@ -29,8 +29,8 @@ export interface KakaoAuthResponse {
 
 // 온보딩 데이터
 export interface OnboardingData {
-  position?: Position
-  uniformNumber?: number
+  name: string
+  position: Position
 }
 
 // API 응답 래퍼

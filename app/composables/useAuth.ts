@@ -84,11 +84,11 @@ export function useAuth() {
     }
   };
 
-  // 온보딩 완료 (내 정보 수정)
+  // 온보딩 완료 (사용자 추가 정보 저장)
   const completeOnboarding = async (data: OnboardingData): Promise<void> => {
     try {
       isLoading.value = true;
-      const response = await api.patch<User>('/api/v1/me', data);
+      const response = await api.post<User>('/api/v1/user', data);
       user.value = response.data;
       await navigateTo('/dashboard');
     } catch (error) {
