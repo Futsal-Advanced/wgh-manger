@@ -1,5 +1,5 @@
 // 사용자 Role (백엔드 API 기준)
-export type UserRole = 'ADMIN' | 'COACH' | 'MEMBER'
+export type UserRole = 'ADMIN' | 'COACH' | 'MEMBER' | 'PENDING'
 
 // 포지션 (풋살 기준)
 export type Position = 'FIXO' | 'ALA' | 'PIVO'
@@ -123,14 +123,24 @@ export interface ClassParticipant {
 
 // 코칭스텝
 export interface Staff {
-  id: string
+  id: number
+  kakaoId: number
   name: string
-  email: string
-  phone?: string
-  branchPermissions: string[]
+  role: UserRole
+  teams: Team[] // 복수 팀 가능
   isActive: boolean
-  invitedAt: string
-  joinedAt?: string
+  createdAt: string
+  updatedAt?: string
+}
+
+// 스텝 목록 필터
+export type StaffStatus = 'active' | 'inactive' | 'all'
+
+// 스텝 업데이트 데이터
+export interface StaffUpdateData {
+  role?: UserRole
+  teamIds?: number[]
+  isActive?: boolean
 }
 
 // 감사 로그 타입

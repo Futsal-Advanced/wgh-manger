@@ -1,41 +1,82 @@
-import type { Staff } from '~/types'
-import { mockStaff } from './mock-data'
+import type { Staff, StaffStatus, StaffUpdateData } from '~/types'
 
-const staff = ref<Staff[]>([])
+const staffList = ref<Staff[]>([])
 const isLoading = ref(false)
 
 export function useStaff() {
+  const { api } = useApi()
+
   // 스텝 목록 로드
-  const loadStaff = async () => {
-    isLoading.value = true
-    await new Promise(resolve => setTimeout(resolve, 300))
-    staff.value = [...mockStaff]
-    isLoading.value = false
+  const loadStaff = async (status?: StaffStatus) => {
+    try {
+      isLoading.value = true
+      const params = status && status !== 'all' ? { status } : {}
+      const { data } = await api.get<Staff[]>('/api/v1/staff', { params })
+      staffList.value = data
+    } catch (error) {
+      console.error('Failed to load staff:', error)
+      throw error
+    } finally {
+      isLoading.value = false
+    }
   }
 
   // 스텝 상세 조회
-  const getStaffById = (staffId: string) => {
-    return staff.value.find(s => s.id === staffId)
+  const getStaffById = async (staffId: number): Promise<Staff> => {
+    try {
+      const { data } = await api.get<Staff>(`/api/v1/staff/${staffId}`)
+      return data
+    } catch (error) {
+      console.error('Failed to get staff:', error)
+      throw error
+    }
   }
 
-  // 지점별 스텝 목록
-  const getStaffByBranch = (branchId: string) => {
-    return staff.value.filter(s => s.branchPermissions.includes(branchId))
+  // 스텝 정보 업데이트 (role, teams)
+  const updateStaff = async (staffId: number, updateData: StaffUpdateData): Promise<Staff> => {
+    try {
+      const { data } = await api.patch<Staff>(`/api/v1/staff/${staffId}`, updateData)
+      // 로컬 목록 업데이트
+      const index = staffList.value.findIndex(s => s.id === staffId)
+      if (index !== -1) {
+        staffList.value[index] = data
+      }
+      return data
+    } catch (error) {
+      console.error('Failed to update staff:', error)
+      throw error
+    }
+  }
+
+  // 스텝 활성화
+  const activateStaff = async (staffId: number): Promise<Staff> => {
+    return updateStaff(staffId, { isActive: true })
+  }
+
+  // 스텝 비활성화
+  const deactivateStaff = async (staffId: number): Promise<Staff> => {
+    return updateStaff(staffId, { isActive: false })
   }
 
   // 활성 스텝만
-  const activeStaff = computed(() => staff.value.filter(s => s.isActive))
+  const activeStaff = computed(() => staffList.value.filter(s => s.isActive))
 
   // 비활성 스텝만
-  const inactiveStaff = computed(() => staff.value.filter(s => !s.isActive))
+  const inactiveStaff = computed(() => staffList.value.filter(s => !s.isActive))
+
+  // PENDING 스텝만
+  const pendingStaff = computed(() => staffList.value.filter(s => s.role === 'PENDING'))
 
   return {
-    staff: readonly(staff),
+    staffList: readonly(staffList),
     isLoading: readonly(isLoading),
     activeStaff,
     inactiveStaff,
+    pendingStaff,
     loadStaff,
     getStaffById,
-    getStaffByBranch,
+    updateStaff,
+    activateStaff,
+    deactivateStaff,
   }
 }

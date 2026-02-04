@@ -42,14 +42,9 @@ export function useAuth() {
   };
 
   // 카카오 콜백 처리
-  const handleKakaoCallback = async (accessToken: string, refreshToken: string, onboardingRequired: boolean): Promise<void> => {
+  const handleKakaoCallback = async (accessToken: string, refreshToken: string): Promise<void> => {
     try {
       isLoading.value = true;
-
-      // // 백엔드 콜백 엔드포인트 호출
-      // const { data } = await api.get<KakaoAuthResponse>('/auth/kakao/callback', {
-      //   params: { code },
-      // });
 
       // 토큰 저장
       setTokens(accessToken, refreshToken);
@@ -57,10 +52,12 @@ export function useAuth() {
       // 사용자 정보 조회
       await fetchCurrentUser();
 
-      // 온보딩 필요 여부 확인
-      if (onboardingRequired || user.value?.profileCompleted === false) {
-        await navigateTo('/onboarding');
+      // 역할 기반 리다이렉트
+      if (user.value?.role === 'MEMBER') {
+        // 일반 회원은 권한 없음 페이지로
+        await navigateTo('/unauthorized');
       } else {
+        // ADMIN, COACH는 대시보드로
         await navigateTo('/dashboard');
       }
     } catch (error) {
@@ -84,20 +81,10 @@ export function useAuth() {
     }
   };
 
-  // 온보딩 완료 (사용자 추가 정보 저장)
-  const completeOnboarding = async (data: OnboardingData): Promise<void> => {
-    try {
-      isLoading.value = true;
-      const response = await api.post<User>('/api/v1/user', data);
-      user.value = response.data;
-      await navigateTo('/dashboard');
-    } catch (error) {
-      console.error('Failed to complete onboarding:', error);
-      throw error;
-    } finally {
-      isLoading.value = false;
-    }
-  };
+  // 코칭스텝 여부 체크 (PENDING 제외)
+  const isStaff = computed(() => {
+    return user.value?.role === 'ADMIN' || user.value?.role === 'COACH';
+  });
 
   // 로그아웃
   const logout = async () => {
@@ -115,8 +102,6 @@ export function useAuth() {
   // Admin 권한 체크
   const isAdmin = computed(() => user.value?.role === 'ADMIN');
 
-  // 온보딩 필요 여부
-  const needsOnboarding = computed(() => user.value?.profileCompleted === false);
 
   // 초기화 (페이지 로드 시 세션 복구)
   const initAuth = async (): Promise<void> => {
@@ -137,11 +122,10 @@ export function useAuth() {
     isLoading: readonly(isLoading),
     isAuthenticated,
     isAdmin,
-    needsOnboarding,
+    isStaff,
     loginWithKakao,
     handleKakaoCallback,
     fetchCurrentUser,
-    completeOnboarding,
     logout,
     hasRole,
     initAuth,

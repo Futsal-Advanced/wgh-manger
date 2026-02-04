@@ -12,7 +12,6 @@ const isProcessing = ref(true);
 onMounted(async () => {
   const accessToken = route.query.accessToken as string;
   const refreshToken = route.query.refreshToken as string;
-  const onboardingRequired = route.query.onboardingRequired === 'true';
 
   if (!accessToken || !refreshToken) {
     error.value = '인증 정보가 없습니다.';
@@ -21,7 +20,7 @@ onMounted(async () => {
   }
 
   try {
-    await handleKakaoCallback(accessToken, refreshToken, onboardingRequired);
+    await handleKakaoCallback(accessToken, refreshToken);
   } catch (err) {
     console.error('OAuth callback error:', err);
     error.value = '로그인 처리 중 오류가 발생했습니다.';

@@ -2,20 +2,24 @@ export default defineNuxtRouteMiddleware((to) => {
   // 클라이언트 사이드에서만 체크
   if (import.meta.server) return
 
-  const { isAuthenticated, needsOnboarding } = useAuth()
+  const { isAuthenticated, isStaff, user } = useAuth()
 
   // Public 경로 (인증 불필요)
   const publicPaths = ['/login', '/oauth/kakao/callback']
   const isPublicPath = publicPaths.some(path => to.path.startsWith(path))
 
-  // 로그인 페이지는 패스
+  // 권한 없음 페이지
+  const unauthorizedPaths = ['/unauthorized', '/onboarding']
+  const isUnauthorizedPath = unauthorizedPaths.some(path => to.path.startsWith(path))
+
+  // 로그인 페이지
   if (to.path === '/login') {
     if (isAuthenticated.value) {
-      // 이미 로그인된 경우
-      if (needsOnboarding.value) {
-        return navigateTo('/onboarding')
+      if (isStaff.value) {
+        return navigateTo('/dashboard')
+      } else {
+        return navigateTo('/unauthorized')
       }
-      return navigateTo('/dashboard')
     }
     return
   }
@@ -25,30 +29,27 @@ export default defineNuxtRouteMiddleware((to) => {
     return
   }
 
-  // 인덱스 페이지는 리다이렉트 처리
-  if (to.path === '/') {
-    if (isAuthenticated.value) {
-      if (needsOnboarding.value) {
-        return navigateTo('/onboarding')
-      }
-      return navigateTo('/dashboard')
-    }
-    return navigateTo('/login')
-  }
-
   // 인증 안된 경우 로그인으로
   if (!isAuthenticated.value) {
     return navigateTo('/login')
   }
 
-  // 온보딩 필요한 경우 온보딩 페이지로
-  const isOnboardingPage = to.path === '/onboarding'
-  if (needsOnboarding.value && !isOnboardingPage) {
-    return navigateTo('/onboarding')
+  // 인덱스 페이지는 리다이렉트 처리
+  if (to.path === '/') {
+    if (isStaff.value) {
+      return navigateTo('/dashboard')
+    } else {
+      return navigateTo('/unauthorized')
+    }
   }
 
-  // 온보딩 완료된 사용자가 온보딩 페이지 접근 시 대시보드로
-  if (!needsOnboarding.value && isOnboardingPage) {
+  // 일반 회원(MEMBER)은 unauthorized 페이지만 접근 가능
+  if (!isStaff.value && !isUnauthorizedPath) {
+    return navigateTo('/unauthorized')
+  }
+
+  // 코칭스텝이 unauthorized 페이지 접근 시 대시보드로
+  if (isStaff.value && isUnauthorizedPath) {
     return navigateTo('/dashboard')
   }
 })
