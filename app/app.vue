@@ -1,9 +1,5 @@
 <script setup lang="ts">
-const { initAuth } = useAuth()
-
-onMounted(() => {
-  initAuth()
-})
+// 인증 초기화는 plugins/auth.client.ts에서 처리됩니다
 </script>
 
 <template>

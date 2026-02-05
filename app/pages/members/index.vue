@@ -1,48 +1,68 @@
 <script setup lang="ts">
-import type { Position, MemberStatus } from '~/types'
+import type { Position } from '~/types'
 
-const { selectedBranchId, activeBranches, selectedBranchTeams, getBranchName, getTeamName, loadBranches, loadTeams } = useBranches()
-const { members, loadMembers, getFilteredMembers } = useMembers()
+const { isAdmin } = useAuth()
+const { teams, loadTeams, getTeamName } = useBranches()
+const { members, loadMembers, totalElements, isLoading } = useMembers()
 
 // 필터 상태
 const searchQuery = ref('')
-const filterTeamId = ref<string | null>(null)
+const filterTeamId = ref<number | null>(null)
 const filterPosition = ref<Position | null>(null)
-const filterRole = ref<'member' | 'trial' | null>(null)
-const filterStatus = ref<MemberStatus | null>(null)
 const filterNoTeam = ref(false)
 
+// 페이지네이션
+const currentPage = ref(0)
+const pageSize = ref(20)
+
+// 권한 체크 및 데이터 로드
 onMounted(async () => {
-  await Promise.all([loadBranches(), loadTeams(), loadMembers()])
+  if (!isAdmin.value) {
+    await navigateTo('/dashboard')
+    return
+  }
+  await loadTeams()
+  await loadMembersWithFilters()
 })
 
-// 필터링된 회원 목록
-const filteredMembers = computed(() => {
-  return getFilteredMembers({
-    search: searchQuery.value || null,
-    branchId: selectedBranchId.value,
-    teamId: filterTeamId.value,
-    position: filterPosition.value,
-    role: filterRole.value,
-    status: filterStatus.value,
-    noTeam: filterNoTeam.value,
+// 필터 적용하여 회원 로드
+const loadMembersWithFilters = async () => {
+  await loadMembers({
+    keyword: searchQuery.value || undefined,
+    teamId: filterTeamId.value || undefined,
+    page: currentPage.value,
+    size: pageSize.value,
   })
+}
+
+// 필터 변경 시 재로드
+watch([searchQuery, filterTeamId], () => {
+  currentPage.value = 0
+  loadMembersWithFilters()
+})
+
+// 필터링된 회원 목록 (클라이언트 사이드 필터링)
+const filteredMembers = computed(() => {
+  let result = [...members.value]
+
+  // 포지션 필터
+  if (filterPosition.value) {
+    result = result.filter(m => m.position === filterPosition.value)
+  }
+
+  // 팀 미배정 필터
+  if (filterNoTeam.value) {
+    result = result.filter(m => !m.teamId)
+  }
+
+  return result
 })
 
 // 포지션 라벨
 const positionLabels: Record<Position, string> = {
-  GK: '골키퍼',
-  DF: '수비수',
-  MF: '미드필더',
-  FW: '공격수',
-  NONE: '미정',
-}
-
-// 상태 라벨
-const statusLabels: Record<MemberStatus, string> = {
-  active: '활성',
-  inactive: '비활성',
-  pending: '대기',
+  FIXO: '픽소',
+  ALA: '알라',
+  PIVO: '피보',
 }
 
 // 필터 초기화
@@ -50,9 +70,9 @@ const resetFilters = () => {
   searchQuery.value = ''
   filterTeamId.value = null
   filterPosition.value = null
-  filterRole.value = null
-  filterStatus.value = null
   filterNoTeam.value = false
+  currentPage.value = 0
+  loadMembersWithFilters()
 }
 </script>
 
@@ -79,7 +99,7 @@ const resetFilters = () => {
             <input
               v-model="searchQuery"
               type="text"
-              placeholder="이름, 등번호 검색..."
+              placeholder="이름 검색..."
               class="input pl-10"
             />
           </div>
@@ -92,7 +112,7 @@ const resetFilters = () => {
             class="text-sm border border-gray-300 rounded-lg px-3 py-2"
           >
             <option :value="null">전체 팀</option>
-            <option v-for="team in selectedBranchTeams" :key="team.id" :value="team.id">
+            <option v-for="team in teams" :key="team.id" :value="team.id">
               {{ team.name }}
             </option>
           </select>
@@ -105,15 +125,6 @@ const resetFilters = () => {
             <option v-for="(label, key) in positionLabels" :key="key" :value="key">
               {{ label }}
             </option>
-          </select>
-
-          <select
-            v-model="filterRole"
-            class="text-sm border border-gray-300 rounded-lg px-3 py-2"
-          >
-            <option :value="null">전체 구분</option>
-            <option value="member">정회원</option>
-            <option value="trial">체험</option>
           </select>
 
           <label class="flex items-center gap-2 text-sm text-gray-700 px-3 py-2 border border-gray-300 rounded-lg cursor-pointer hover:bg-gray-50">
@@ -137,17 +148,20 @@ const resetFilters = () => {
 
     <!-- 회원 목록 테이블 -->
     <div class="card overflow-hidden">
-      <div class="overflow-x-auto">
+      <div v-if="isLoading" class="p-8 text-center">
+        <div class="w-12 h-12 border-4 border-primary-200 border-t-primary-600 rounded-full animate-spin mx-auto"></div>
+        <p class="text-gray-500 mt-4">로딩 중...</p>
+      </div>
+
+      <div v-else class="overflow-x-auto">
         <table class="w-full">
           <thead>
             <tr class="bg-gray-50 border-b border-gray-200">
               <th class="px-4 py-3 text-left text-sm font-medium text-gray-600">이름</th>
-              <th class="px-4 py-3 text-left text-sm font-medium text-gray-600">구분</th>
-              <th class="px-4 py-3 text-left text-sm font-medium text-gray-600 hidden sm:table-cell">지점/팀</th>
+              <th class="px-4 py-3 text-left text-sm font-medium text-gray-600 hidden sm:table-cell">팀</th>
               <th class="px-4 py-3 text-left text-sm font-medium text-gray-600 hidden md:table-cell">등번호</th>
               <th class="px-4 py-3 text-left text-sm font-medium text-gray-600 hidden md:table-cell">포지션</th>
-              <th class="px-4 py-3 text-left text-sm font-medium text-gray-600">수강권</th>
-              <th class="px-4 py-3 text-left text-sm font-medium text-gray-600 hidden lg:table-cell">상태</th>
+              <th class="px-4 py-3 text-left text-sm font-medium text-gray-600 hidden lg:table-cell">프로필</th>
               <th class="px-4 py-3"></th>
             </tr>
           </thead>
@@ -167,49 +181,27 @@ const resetFilters = () => {
                   <span class="font-medium text-gray-900">{{ member.name }}</span>
                 </div>
               </td>
-              <td class="px-4 py-3">
-                <span
-                  class="badge"
-                  :class="member.role === 'member' ? 'badge-blue' : 'badge-gray'"
-                >
-                  {{ member.role === 'member' ? '정회원' : '체험' }}
-                </span>
-              </td>
               <td class="px-4 py-3 hidden sm:table-cell">
-                <span v-if="member.branchId" class="text-gray-900">
-                  {{ getBranchName(member.branchId) }}
+                <span v-if="member.teamId" class="text-gray-900">
+                  {{ getTeamName(member.teamId) }}
                 </span>
-                <span v-if="member.teamId" class="text-gray-500">
-                  / {{ getTeamName(member.teamId) }}
-                </span>
-                <span v-if="!member.branchId && !member.teamId" class="text-gray-400">-</span>
+                <span v-else class="text-gray-400">미배정</span>
               </td>
               <td class="px-4 py-3 hidden md:table-cell text-gray-900">
                 {{ member.uniformNumber ?? '-' }}
               </td>
               <td class="px-4 py-3 hidden md:table-cell text-gray-900">
-                {{ positionLabels[member.position] }}
-              </td>
-              <td class="px-4 py-3">
-                <span
-                  :class="[
-                    member.remainingCredits === 0 ? 'text-red-600 font-medium' :
-                    member.remainingCredits <= 2 ? 'text-yellow-600' : 'text-gray-900'
-                  ]"
-                >
-                  {{ member.remainingCredits }}회
-                </span>
+                {{ member.position ? positionLabels[member.position] : '-' }}
               </td>
               <td class="px-4 py-3 hidden lg:table-cell">
                 <span
                   class="badge"
                   :class="{
-                    'badge-green': member.status === 'active',
-                    'badge-gray': member.status === 'inactive',
-                    'badge-yellow': member.status === 'pending',
+                    'badge-green': member.profileCompleted,
+                    'badge-yellow': !member.profileCompleted,
                   }"
                 >
-                  {{ statusLabels[member.status] }}
+                  {{ member.profileCompleted ? '완료' : '미완료' }}
                 </span>
               </td>
               <td class="px-4 py-3">
@@ -225,7 +217,7 @@ const resetFilters = () => {
         </table>
       </div>
 
-      <div v-if="filteredMembers.length === 0" class="p-8 text-center text-gray-500">
+      <div v-if="!isLoading && filteredMembers.length === 0" class="p-8 text-center text-gray-500">
         검색 결과가 없습니다
       </div>
     </div>

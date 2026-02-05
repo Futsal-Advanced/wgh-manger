@@ -2,6 +2,7 @@ import type { User, UserRole, KakaoAuthResponse, OnboardingData } from '~/types'
 
 const user = ref<User | null>(null);
 const isLoading = ref(false);
+const isInitialized = ref(false);
 const isAuthenticated = computed(() => !!user.value);
 
 export function useAuth() {
@@ -102,9 +103,10 @@ export function useAuth() {
   // Admin 권한 체크
   const isAdmin = computed(() => user.value?.role === 'ADMIN');
 
-
   // 초기화 (페이지 로드 시 세션 복구)
   const initAuth = async (): Promise<void> => {
+    if (isInitialized.value) return; // 이미 초기화되었으면 스킵
+
     const token = getAccessToken();
 
     if (token) {
@@ -115,11 +117,14 @@ export function useAuth() {
         clearTokens();
       }
     }
+
+    isInitialized.value = true;
   };
 
   return {
     user: readonly(user),
     isLoading: readonly(isLoading),
+    isInitialized: readonly(isInitialized),
     isAuthenticated,
     isAdmin,
     isStaff,

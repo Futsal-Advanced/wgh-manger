@@ -1,48 +1,96 @@
 <script setup lang="ts">
-import type { Position } from '~/types'
+import type { Position, User } from '~/types'
 
 const route = useRoute()
-const memberId = route.params.id as string
+const router = useRouter()
+const memberId = Number(route.params.id)
 
-const { getMemberById, creditHistory, loadCreditHistory } = useMembers()
-const { getBranchName, getTeamName, loadBranches, loadTeams } = useBranches()
+const { isAdmin } = useAuth()
+const { getMemberById, updateMember } = useMembers()
+const { teams, getTeamName, loadTeams } = useBranches()
 
-const member = computed(() => getMemberById(memberId))
+const member = ref<User | null>(null)
+const isLoading = ref(true)
+const isEditing = ref(false)
+const editForm = ref({
+  teamId: 0,
+  uniformNumber: 0,
+  position: '' as Position | '',
+})
 
+// 권한 체크 및 데이터 로드
 onMounted(async () => {
-  await Promise.all([
-    loadBranches(),
-    loadTeams(),
-    loadCreditHistory(memberId),
-  ])
+  if (!isAdmin.value) {
+    await navigateTo('/dashboard')
+    return
+  }
+
+  try {
+    await loadTeams()
+    member.value = await getMemberById(memberId)
+
+    // 수정 폼 초기화
+    editForm.value = {
+      teamId: member.value.teamId || 0,
+      uniformNumber: member.value.uniformNumber || 0,
+      position: member.value.position || '',
+    }
+  } catch (error) {
+    console.error('Failed to load member:', error)
+  } finally {
+    isLoading.value = false
+  }
 })
 
 // 포지션 라벨
 const positionLabels: Record<Position, string> = {
-  GK: '골키퍼',
-  DF: '수비수',
-  MF: '미드필더',
-  FW: '공격수',
-  NONE: '미정',
+  FIXO: '픽소',
+  ALA: '알라',
+  PIVO: '피보',
 }
 
-// 날짜 포맷
-const formatDate = (dateStr: string) => {
-  return new Date(dateStr).toLocaleDateString('ko-KR', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  })
+// 수정 모드 토글
+const toggleEdit = () => {
+  if (isEditing.value && member.value) {
+    // 취소 시 원래 값으로 복원
+    editForm.value = {
+      teamId: member.value.teamId || 0,
+      uniformNumber: member.value.uniformNumber || 0,
+      position: member.value.position || '',
+    }
+  }
+  isEditing.value = !isEditing.value
 }
 
-const formatDateTime = (dateStr: string) => {
-  return new Date(dateStr).toLocaleString('ko-KR', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+// 회원 정보 저장
+const isSaving = ref(false)
+const handleSave = async () => {
+  if (!member.value || isSaving.value) return
+
+  try {
+    isSaving.value = true
+    const updateData: Partial<User> = {}
+
+    if (editForm.value.teamId && editForm.value.teamId !== member.value.teamId) {
+      updateData.teamId = editForm.value.teamId
+    }
+    if (editForm.value.uniformNumber !== member.value.uniformNumber) {
+      updateData.uniformNumber = editForm.value.uniformNumber || undefined
+    }
+    if (editForm.value.position && editForm.value.position !== member.value.position) {
+      updateData.position = editForm.value.position
+    }
+
+    const updated = await updateMember(member.value.id, updateData)
+    member.value = updated
+    isEditing.value = false
+    alert('회원 정보가 수정되었습니다.')
+  } catch (error) {
+    console.error('Failed to update member:', error)
+    alert('수정 중 오류가 발생했습니다.')
+  } finally {
+    isSaving.value = false
+  }
 }
 </script>
 
@@ -57,7 +105,13 @@ const formatDateTime = (dateStr: string) => {
       회원 목록
     </NuxtLink>
 
-    <div v-if="member" class="grid lg:grid-cols-3 gap-6">
+    <!-- 로딩 -->
+    <div v-if="isLoading" class="card p-8 text-center">
+      <div class="w-12 h-12 border-4 border-primary-200 border-t-primary-600 rounded-full animate-spin mx-auto"></div>
+      <p class="text-gray-500 mt-4">로딩 중...</p>
+    </div>
+
+    <div v-else-if="member" class="grid lg:grid-cols-3 gap-6">
       <!-- 기본 정보 -->
       <div class="lg:col-span-2 space-y-6">
         <div class="card p-6">
@@ -70,40 +124,22 @@ const formatDateTime = (dateStr: string) => {
             <div class="flex-1">
               <div class="flex items-center gap-2">
                 <h1 class="text-2xl font-bold text-gray-900">{{ member.name }}</h1>
-                <span
-                  class="badge"
-                  :class="member.role === 'member' ? 'badge-blue' : 'badge-gray'"
-                >
-                  {{ member.role === 'member' ? '정회원' : '체험' }}
-                </span>
+                <span class="badge badge-blue">회원</span>
               </div>
-              <p class="text-gray-500 mt-1">{{ member.email }}</p>
+              <p class="text-gray-500 mt-1">ID: {{ member.id }}</p>
             </div>
-            <button class="btn btn-outline">
-              <IconBase name="edit" class="w-4 h-4 mr-1" />
-              수정
+            <button class="btn btn-outline" @click="toggleEdit">
+              <IconBase :name="isEditing ? 'x' : 'edit'" class="w-4 h-4 mr-1" />
+              {{ isEditing ? '취소' : '수정' }}
             </button>
           </div>
 
-          <div class="grid sm:grid-cols-2 gap-4 mt-6 pt-6 border-t border-gray-100">
-            <div>
-              <p class="text-sm text-gray-500">연락처</p>
-              <p class="font-medium text-gray-900 mt-1">{{ member.phone || '-' }}</p>
-            </div>
-            <div>
-              <p class="text-sm text-gray-500">가입일</p>
-              <p class="font-medium text-gray-900 mt-1">{{ formatDate(member.joinedAt) }}</p>
-            </div>
-            <div>
-              <p class="text-sm text-gray-500">지점</p>
-              <p class="font-medium text-gray-900 mt-1">
-                {{ member.branchId ? getBranchName(member.branchId) : '-' }}
-              </p>
-            </div>
+          <!-- 읽기 모드 -->
+          <div v-if="!isEditing" class="grid sm:grid-cols-2 gap-4 mt-6 pt-6 border-t border-gray-100">
             <div>
               <p class="text-sm text-gray-500">팀</p>
               <p class="font-medium text-gray-900 mt-1">
-                {{ member.teamId ? getTeamName(member.teamId) : '-' }}
+                {{ member.teamId ? getTeamName(member.teamId) : '미배정' }}
               </p>
             </div>
             <div>
@@ -112,81 +148,92 @@ const formatDateTime = (dateStr: string) => {
             </div>
             <div>
               <p class="text-sm text-gray-500">포지션</p>
-              <p class="font-medium text-gray-900 mt-1">{{ positionLabels[member.position] }}</p>
+              <p class="font-medium text-gray-900 mt-1">
+                {{ member.position ? positionLabels[member.position] : '-' }}
+              </p>
+            </div>
+            <div>
+              <p class="text-sm text-gray-500">프로필</p>
+              <p class="font-medium text-gray-900 mt-1">
+                <span
+                  class="badge"
+                  :class="member.profileCompleted ? 'badge-green' : 'badge-yellow'"
+                >
+                  {{ member.profileCompleted ? '완료' : '미완료' }}
+                </span>
+              </p>
             </div>
           </div>
-        </div>
 
-        <!-- 수강권 사용 이력 -->
-        <div class="card">
-          <div class="p-4 border-b border-gray-100">
-            <h2 class="font-semibold text-gray-900">수강권 사용 이력</h2>
-          </div>
-          <div class="divide-y divide-gray-100">
-            <div
-              v-for="history in creditHistory"
-              :key="history.id"
-              class="p-4 flex items-center justify-between"
-            >
-              <div>
-                <p class="font-medium text-gray-900">{{ history.reason }}</p>
-                <p class="text-sm text-gray-500 mt-0.5">{{ formatDateTime(history.createdAt) }}</p>
-              </div>
-              <span
-                class="font-medium"
-                :class="history.change > 0 ? 'text-green-600' : 'text-red-600'"
+          <!-- 수정 모드 -->
+          <div v-else class="space-y-4 mt-6 pt-6 border-t border-gray-100">
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-1">팀</label>
+              <select
+                v-model="editForm.teamId"
+                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
               >
-                {{ history.change > 0 ? '+' : '' }}{{ history.change }}
-              </span>
+                <option :value="0">미배정</option>
+                <option v-for="team in teams" :key="team.id" :value="team.id">
+                  {{ team.name }}
+                </option>
+              </select>
             </div>
-            <div v-if="creditHistory.length === 0" class="p-8 text-center text-gray-500">
-              수강권 사용 이력이 없습니다
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-1">등번호</label>
+              <input
+                v-model.number="editForm.uniformNumber"
+                type="number"
+                min="0"
+                max="99"
+                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                placeholder="등번호"
+              />
             </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-1">포지션</label>
+              <select
+                v-model="editForm.position"
+                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              >
+                <option value="">선택 안 함</option>
+                <option v-for="(label, key) in positionLabels" :key="key" :value="key">
+                  {{ label }}
+                </option>
+              </select>
+            </div>
+            <button
+              class="btn btn-primary w-full"
+              :disabled="isSaving"
+              @click="handleSave"
+            >
+              {{ isSaving ? '저장 중...' : '저장' }}
+            </button>
           </div>
         </div>
       </div>
 
       <!-- 사이드 정보 -->
       <div class="space-y-6">
-        <!-- 수강권 정보 -->
+        <!-- 회원 정보 요약 -->
         <div class="card p-6">
-          <h2 class="font-semibold text-gray-900 mb-4">수강권 정보</h2>
-          <div class="text-center py-4">
-            <p
-              class="text-4xl font-bold"
-              :class="[
-                member.remainingCredits === 0 ? 'text-red-600' :
-                member.remainingCredits <= 2 ? 'text-yellow-600' : 'text-primary-600'
-              ]"
-            >
-              {{ member.remainingCredits }}
-            </p>
-            <p class="text-gray-500 mt-1">잔여 횟수</p>
-          </div>
-          <div v-if="member.creditExpiresAt" class="mt-4 pt-4 border-t border-gray-100 text-center">
-            <p class="text-sm text-gray-500">만료일</p>
-            <p class="font-medium text-gray-900 mt-1">{{ formatDate(member.creditExpiresAt) }}</p>
-          </div>
-          <button class="btn btn-primary w-full mt-4">
-            수강권 충전
-          </button>
-        </div>
-
-        <!-- 상태 -->
-        <div class="card p-6">
-          <h2 class="font-semibold text-gray-900 mb-4">회원 상태</h2>
+          <h2 class="font-semibold text-gray-900 mb-4">회원 정보</h2>
           <div class="space-y-3">
             <div class="flex items-center justify-between">
-              <span class="text-gray-600">상태</span>
+              <span class="text-gray-600">역할</span>
+              <span class="badge badge-blue">{{ member.role }}</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-gray-600">카카오 ID</span>
+              <span class="text-gray-900">{{ member.kakaoId }}</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-gray-600">프로필 완료</span>
               <span
                 class="badge"
-                :class="{
-                  'badge-green': member.status === 'active',
-                  'badge-gray': member.status === 'inactive',
-                  'badge-yellow': member.status === 'pending',
-                }"
+                :class="member.profileCompleted ? 'badge-green' : 'badge-yellow'"
               >
-                {{ member.status === 'active' ? '활성' : member.status === 'inactive' ? '비활성' : '대기' }}
+                {{ member.profileCompleted ? '완료' : '미완료' }}
               </span>
             </div>
           </div>
@@ -196,9 +243,12 @@ const formatDateTime = (dateStr: string) => {
         <div class="card p-6">
           <h2 class="font-semibold text-gray-900 mb-4">빠른 액션</h2>
           <div class="space-y-2">
-            <button class="btn btn-outline w-full justify-start">
-              <IconBase name="users" class="w-4 h-4 mr-2" />
-              팀 변경
+            <button
+              class="btn btn-outline w-full justify-start"
+              @click="isEditing = true"
+            >
+              <IconBase name="edit" class="w-4 h-4 mr-2" />
+              정보 수정
             </button>
             <button class="btn btn-outline w-full justify-start">
               <IconBase name="calendar" class="w-4 h-4 mr-2" />
