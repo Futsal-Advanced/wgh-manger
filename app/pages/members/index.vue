@@ -3,7 +3,7 @@ import type { Position } from '~/types'
 
 const { isAdmin } = useAuth()
 const { teams, loadTeams, getTeamName } = useBranches()
-const { members, loadMembers, totalElements, isLoading } = useMembers()
+const { members, loadMembers, pageInfo, isLoading } = useMembers()
 
 // 필터 상태
 const searchQuery = ref('')
@@ -182,9 +182,17 @@ const resetFilters = () => {
                 </div>
               </td>
               <td class="px-4 py-3 hidden sm:table-cell">
-                <span v-if="member.teamId" class="text-gray-900">
-                  {{ getTeamName(member.teamId) }}
-                </span>
+                <div v-if="member.teamUsers && member.teamUsers.length > 0" class="space-y-1">
+                  <div
+                    v-for="teamUser in member.teamUsers"
+                    :key="teamUser.id"
+                    class="text-sm"
+                  >
+                    <span class="text-gray-900">{{ teamUser.branchName }}</span>
+                    <span class="text-gray-500"> - </span>
+                    <span class="text-gray-900">{{ teamUser.teamName }}</span>
+                  </div>
+                </div>
                 <span v-else class="text-gray-400">미배정</span>
               </td>
               <td class="px-4 py-3 hidden md:table-cell text-gray-900">

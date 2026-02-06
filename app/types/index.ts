@@ -4,6 +4,44 @@ export type UserRole = 'ADMIN' | 'COACH' | 'MEMBER' | 'PENDING'
 // 포지션 (풋살 기준)
 export type Position = 'FIXO' | 'ALA' | 'PIVO'
 
+// 팀 사용자
+export interface TeamUser {
+  id: number
+  teamId: number
+  teamName: string
+  branchName: string
+  userId: number
+  userName: string
+  role: UserRole
+  uniformNumber?: number
+  position?: Position
+  status: 'APPROVED' | 'PENDING' | 'REJECTED'
+  isActive: boolean
+  joinedAt: string
+}
+
+// 보강권 상태
+export type MakeupTicketStatus = 'AVAILABLE' | 'USED' | 'EXPIRED'
+
+// 보강권
+export interface MakeupTicket {
+  id: number
+  status: MakeupTicketStatus
+  issuedYearMonth: string
+  issuedAt: string
+  expiredAt: string
+  usedLessonId?: number | null
+}
+
+// 보강권 지급 요청
+export interface MakeupTicketGrantRequest {
+  userId: number
+  count: number
+  expiredAt: string
+  source: string
+  memo?: string
+}
+
 // 사용자
 export interface User {
   id: number
@@ -13,7 +51,9 @@ export interface User {
   teamId?: number
   uniformNumber?: number
   position?: Position
-  profileCompleted: boolean
+  ticketCount?: number
+  teamUsers?: TeamUser[]
+  makeupTickets?: MakeupTicket[]
 }
 
 // 카카오 인증 응답
@@ -54,8 +94,6 @@ export interface Team {
   id: number
   name: string
   branchId?: number
-  branchName?: string
-  branchAddress?: string
   memberCount?: number
   createdAt: string
   updatedAt?: string
@@ -156,6 +194,40 @@ export interface StaffUpdateData {
   role?: UserRole
   teamIds?: number[]
   isActive?: boolean
+}
+
+// 수업 타입
+export type LessonType = 'TEAM_LESSON' | 'OPEN_LESSON'
+
+// 수업 상태
+export type LessonStatus = 'OPEN' | 'CLOSED' | 'CANCELLED'
+
+// 수업
+export interface Lesson {
+  id: number
+  type: LessonType
+  title: string
+  startAt: string
+  endAt: string
+  capacity: number
+  enrolledCount: number
+  status: LessonStatus
+  teamId?: number
+  teamName?: string
+  openAt?: string | null
+  createdAt?: string
+}
+
+// 수업 생성 요청
+export interface LessonCreateRequest {
+  type: LessonType
+  title: string
+  startAt: string
+  endAt: string
+  status: LessonStatus
+  teamId?: number
+  capacity?: number
+  openAt?: string
 }
 
 // 감사 로그 타입

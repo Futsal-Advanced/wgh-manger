@@ -1,54 +1,64 @@
 <script setup lang="ts">
-import type { UserRole, Staff } from '~/types'
+import type { UserRole, Staff } from '~/types';
 
-const route = useRoute()
-const staffId = Number(route.params.id)
+const route = useRoute();
+const router = useRouter();
+const staffId = Number(route.params.id);
 
-const { isAdmin } = useAuth()
-const { getStaffById, updateStaffRole, updateStaffTeams, activateStaff, deactivateStaff } = useStaff()
-const { activeTeams, loadTeams } = useBranches()
+const { isAdmin } = useAuth();
+const { staffList, updateStaffRole, updateStaffTeams, activateStaff, deactivateStaff } = useStaff();
+const { teams, loadTeams, getBranchName } = useBranches();
 
-const staffMember = ref<Staff | null>(null)
-const isLoading = ref(true)
-const isSaving = ref(false)
+const staffMember = ref<Staff | null>(null);
+const isLoading = ref(true);
+const isSaving = ref(false);
 
 // 편집 모드
-const isEditMode = ref(false)
+const isEditMode = ref(false);
 const editForm = ref({
   role: '' as UserRole,
   teamIds: [] as number[],
-})
+});
 
 // 권한 체크 및 데이터 로드
 onMounted(async () => {
   if (!isAdmin.value) {
-    await navigateTo('/dashboard')
-    return
+    await navigateTo('/dashboard');
+    return;
   }
 
   try {
-    await loadTeams()
-    staffMember.value = await getStaffById(staffId)
+    await loadTeams();
+
+    // 로컬 캐시에서 스텝 정보 찾기 (API 호출 없음)
+    staffMember.value = staffList.value.find((s) => s.id === staffId) || null;
+
+    // 캐시에 없으면 목록 페이지로 리다이렉트
+    if (!staffMember.value) {
+      console.warn('Staff not found in cache, redirecting to list');
+      await router.push('/staff');
+      return;
+    }
 
     // 편집 폼 초기화
-    editForm.value.role = staffMember.value.role
-    editForm.value.teamIds = staffMember.value.teams?.map(t => t.id) || []
+    editForm.value.role = staffMember.value.role;
+    editForm.value.teamIds = staffMember.value.teams?.map((t) => t.id) || [];
   } catch (error) {
-    console.error('Failed to load staff:', error)
+    console.error('Failed to load staff:', error);
   } finally {
-    isLoading.value = false
+    isLoading.value = false;
   }
-})
+});
 
 // 날짜 포맷
 const formatDate = (dateStr: string | undefined) => {
-  if (!dateStr) return '-'
+  if (!dateStr) return '-';
   return new Date(dateStr).toLocaleDateString('ko-KR', {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
-  })
-}
+  });
+};
 
 // Role 텍스트
 const getRoleText = (role: UserRole) => {
@@ -57,9 +67,9 @@ const getRoleText = (role: UserRole) => {
     COACH: '코치',
     MEMBER: '회원',
     PENDING: '승인 대기',
-  }
-  return roleMap[role] || role
-}
+  };
+  return roleMap[role] || role;
+};
 
 // Role 배지 클래스
 const getRoleBadgeClass = (role: UserRole) => {
@@ -68,100 +78,97 @@ const getRoleBadgeClass = (role: UserRole) => {
     COACH: 'badge-blue',
     MEMBER: 'badge-gray',
     PENDING: 'badge-yellow',
-  }
-  return classMap[role] || 'badge-gray'
-}
+  };
+  return classMap[role] || 'badge-gray';
+};
 
 // 편집 모드 토글
 const toggleEditMode = () => {
-  if (!staffMember.value) return
+  if (!staffMember.value) return;
 
   if (isEditMode.value) {
     // 취소 시 폼 초기화
-    editForm.value.role = staffMember.value.role
-    editForm.value.teamIds = staffMember.value.teams?.map(t => t.id) || []
+    editForm.value.role = staffMember.value.role;
+    editForm.value.teamIds = staffMember.value.teams?.map((t) => t.id) || [];
   }
-  isEditMode.value = !isEditMode.value
-}
+  isEditMode.value = !isEditMode.value;
+};
 
 // 팀 선택 토글
 const toggleTeam = (teamId: number) => {
-  const index = editForm.value.teamIds.indexOf(teamId)
+  const index = editForm.value.teamIds.indexOf(teamId);
   if (index > -1) {
-    editForm.value.teamIds.splice(index, 1)
+    editForm.value.teamIds.splice(index, 1);
   } else {
-    editForm.value.teamIds.push(teamId)
+    editForm.value.teamIds.push(teamId);
   }
-}
+};
 
 // 권한 저장
 const handleSave = async () => {
-  if (!staffMember.value || isSaving.value) return
+  if (!staffMember.value || isSaving.value) return;
 
   try {
-    isSaving.value = true
+    isSaving.value = true;
 
     // Role 변경
     if (editForm.value.role !== staffMember.value.role) {
-      const updated = await updateStaffRole(staffId, editForm.value.role)
-      staffMember.value = updated
+      const updated = await updateStaffRole(staffId, editForm.value.role);
+      staffMember.value = updated;
     }
 
     // 팀 배정 변경
-    const currentTeamIds = staffMember.value.teams?.map(t => t.id) || []
-    const hasTeamChanges = JSON.stringify([...editForm.value.teamIds].sort()) !== JSON.stringify([...currentTeamIds].sort())
+    const currentTeamIds = staffMember.value.teams?.map((t) => t.id) || [];
+    const hasTeamChanges = JSON.stringify([...editForm.value.teamIds].sort()) !== JSON.stringify([...currentTeamIds].sort());
 
     if (hasTeamChanges) {
       try {
-        const updated = await updateStaffTeams(staffId, editForm.value.teamIds)
-        staffMember.value = updated
+        const updated = await updateStaffTeams(staffId, editForm.value.teamIds);
+        staffMember.value = updated;
       } catch (error) {
-        console.error('팀 배정 실패:', error)
-        alert('Role은 저장되었으나 팀 배정 중 오류가 발생했습니다. (API 확인 필요)')
+        console.error('팀 배정 실패:', error);
+        alert('Role은 저장되었으나 팀 배정 중 오류가 발생했습니다. (API 확인 필요)');
       }
     }
 
-    isEditMode.value = false
-    alert('권한이 저장되었습니다.')
+    isEditMode.value = false;
+    alert('권한이 저장되었습니다.');
   } catch (error) {
-    alert('권한 저장 중 오류가 발생했습니다.')
+    alert('권한 저장 중 오류가 발생했습니다.');
   } finally {
-    isSaving.value = false
+    isSaving.value = false;
   }
-}
+};
 
 // 활성화/비활성화
 const handleToggleStatus = async () => {
-  if (!staffMember.value || isSaving.value) return
+  if (!staffMember.value || isSaving.value) return;
 
-  const action = staffMember.value.isActive ? '비활성화' : '활성화'
-  if (!confirm(`${staffMember.value.name}님을 ${action}하시겠습니까?`)) return
+  const action = staffMember.value.isActive ? '비활성화' : '활성화';
+  if (!confirm(`${staffMember.value.name}님을 ${action}하시겠습니까?`)) return;
 
   try {
-    isSaving.value = true
-    let updated
+    isSaving.value = true;
+    let updated;
     if (staffMember.value.isActive) {
-      updated = await deactivateStaff(staffId)
+      updated = await deactivateStaff(staffId);
     } else {
-      updated = await activateStaff(staffId)
+      updated = await activateStaff(staffId);
     }
-    staffMember.value = updated
-    alert(`${action}되었습니다.`)
+    staffMember.value = updated;
+    alert(`${action}되었습니다.`);
   } catch (error) {
-    alert(`${action} 처리 중 오류가 발생했습니다.`)
+    alert(`${action} 처리 중 오류가 발생했습니다.`);
   } finally {
-    isSaving.value = false
+    isSaving.value = false;
   }
-}
+};
 </script>
 
 <template>
   <div class="space-y-6">
     <!-- 뒤로가기 -->
-    <NuxtLink
-      to="/staff"
-      class="inline-flex items-center gap-1 text-gray-500 hover:text-gray-700"
-    >
+    <NuxtLink to="/staff" class="inline-flex items-center gap-1 text-gray-500 hover:text-gray-700">
       <IconBase name="chevron-left" class="w-5 h-5" />
       스텝 목록
     </NuxtLink>
@@ -190,16 +197,11 @@ const handleToggleStatus = async () => {
                   <span class="badge" :class="getRoleBadgeClass(staffMember.role)">
                     {{ getRoleText(staffMember.role) }}
                   </span>
-                  <span
-                    class="badge"
-                    :class="staffMember.isActive ? 'badge-green' : 'badge-gray'"
-                  >
+                  <span class="badge" :class="staffMember.isActive ? 'badge-green' : 'badge-gray'">
                     {{ staffMember.isActive ? '활성' : '비활성' }}
                   </span>
                 </div>
-                <p class="text-sm text-gray-500 mt-1">
-                  카카오 ID: {{ staffMember.kakaoId }}
-                </p>
+                <p class="text-sm text-gray-500 mt-1">카카오 ID: {{ staffMember.kakaoId }}</p>
               </div>
             </div>
           </div>
@@ -220,23 +222,13 @@ const handleToggleStatus = async () => {
         <div class="card p-6">
           <div class="flex items-center justify-between mb-4">
             <h2 class="font-semibold text-gray-900">팀 배정</h2>
-            <button
-              v-if="!isEditMode"
-              class="text-sm text-primary-600 hover:text-primary-700"
-              @click="toggleEditMode"
-            >
-              수정
-            </button>
+            <button v-if="!isEditMode" class="text-sm text-primary-600 hover:text-primary-700" @click="toggleEditMode">수정</button>
           </div>
 
           <div v-if="!isEditMode">
             <div v-if="staffMember.teams && staffMember.teams.length > 0" class="flex flex-wrap gap-2">
-              <span
-                v-for="team in staffMember.teams"
-                :key="team.id"
-                class="badge badge-blue"
-              >
-                {{ team.name }}
+              <span v-for="team in staffMember.teams" :key="team.id" class="badge badge-blue">
+                {{ getBranchName(team.branchId || 0) }} - {{ team.name }}
               </span>
             </div>
             <p v-else class="text-gray-500">팀 미배정</p>
@@ -244,7 +236,7 @@ const handleToggleStatus = async () => {
 
           <div v-else class="space-y-2">
             <label
-              v-for="team in activeTeams"
+              v-for="team in teams"
               :key="team.id"
               class="flex items-center p-3 rounded-lg border cursor-pointer hover:bg-gray-50 transition-colors"
               :class="editForm.teamIds.includes(team.id) ? 'border-primary-600 bg-primary-50' : 'border-gray-200'"
@@ -255,7 +247,7 @@ const handleToggleStatus = async () => {
                 @change="toggleTeam(team.id)"
                 class="w-4 h-4 text-primary-600 focus:ring-primary-500 rounded"
               />
-              <span class="ml-3 font-medium text-gray-900">{{ team.name }}</span>
+              <span class="ml-3 font-medium text-gray-900">{{ getBranchName(team.branchId || 0) }} - {{ team.name }}</span>
               <span class="ml-auto text-sm text-gray-500">{{ team.memberCount }}명</span>
             </label>
           </div>
@@ -288,44 +280,18 @@ const handleToggleStatus = async () => {
               </select>
             </label>
             <p class="text-xs text-gray-500">
-              * ADMIN: 모든 관리 기능 접근<br>
-              * COACH: 코칭 기능 접근<br>
+              * ADMIN: 모든 관리 기능 접근<br />
+              * COACH: 코칭 기능 접근<br />
               * PENDING: 승인 대기 상태
             </p>
           </div>
 
           <div v-if="isEditMode" class="flex gap-2 mt-4 pt-4 border-t border-gray-100">
-            <button
-              class="btn btn-primary flex-1"
-              :disabled="isSaving"
-              @click="handleSave"
-            >
+            <button class="btn btn-primary flex-1" :disabled="isSaving" @click="handleSave">
               {{ isSaving ? '저장 중...' : '저장' }}
             </button>
-            <button
-              class="btn btn-outline flex-1"
-              :disabled="isSaving"
-              @click="toggleEditMode"
-            >
-              취소
-            </button>
+            <button class="btn btn-outline flex-1" :disabled="isSaving" @click="toggleEditMode">취소</button>
           </div>
-        </div>
-
-        <!-- 계정 관리 -->
-        <div class="card p-6">
-          <h2 class="font-semibold text-gray-900 mb-4">계정 관리</h2>
-          <button
-            class="btn w-full"
-            :class="staffMember.isActive ? 'btn-outline text-red-600 border-red-300 hover:bg-red-50' : 'btn-primary'"
-            :disabled="isSaving"
-            @click="handleToggleStatus"
-          >
-            {{ staffMember.isActive ? '비활성화' : '활성화' }}
-          </button>
-          <p class="text-xs text-gray-500 mt-2">
-            {{ staffMember.isActive ? '비활성화 시 로그인이 차단됩니다.' : '활성화 시 로그인이 가능합니다.' }}
-          </p>
         </div>
       </div>
     </div>
@@ -333,9 +299,7 @@ const handleToggleStatus = async () => {
     <!-- 스텝 없음 -->
     <div v-else class="card p-8 text-center">
       <p class="text-gray-500">스텝 정보를 찾을 수 없습니다</p>
-      <NuxtLink to="/staff" class="btn btn-primary mt-4">
-        스텝 목록으로
-      </NuxtLink>
+      <NuxtLink to="/staff" class="btn btn-primary mt-4"> 스텝 목록으로 </NuxtLink>
     </div>
   </div>
 </template>
