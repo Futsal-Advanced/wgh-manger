@@ -38,8 +38,8 @@ const toggleMobileSidebar = () => {
 
     <!-- Main Content -->
     <div
-      class="transition-all duration-300 lg:ml-64"
-      :class="{ 'lg:ml-20': !isSidebarOpen }"
+      class="transition-all duration-300"
+      :class="isSidebarOpen ? 'lg:ml-64' : 'lg:ml-20'"
     >
       <!-- Header -->
       <TheHeader
