@@ -21,8 +21,10 @@ export default defineNuxtConfig({
   },
 
   runtimeConfig: {
+    kakaoRestApiKey: process.env.KAKAO_REST_API_KEY, // 서버 전용
     public: {
       apiBaseUrl: process.env.NUXT_PUBLIC_API_BASE_URL || 'http://localhost:8080',
+      kakaoRestApiKey: process.env.NUXT_PUBLIC_KAKAO_REST_API_KEY, // 클라이언트용
     },
   },
 });

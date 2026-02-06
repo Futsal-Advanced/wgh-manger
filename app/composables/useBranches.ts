@@ -47,7 +47,7 @@ export function useBranches() {
 
   // 지점 생성 mutation
   const createBranchMutation = useMutation({
-    mutationFn: async (branchData: { name: string; address: string }) => {
+    mutationFn: async (branchData: { name: string; address?: string; latitude?: number; longitude?: number }) => {
       const { data } = await api.post<Branch>('/api/v1/branches', branchData)
       return data
     },
@@ -56,7 +56,7 @@ export function useBranches() {
     },
   })
 
-  const createBranch = async (branchData: { name: string; address: string }): Promise<Branch> => {
+  const createBranch = async (branchData: { name: string; address?: string; latitude?: number; longitude?: number }): Promise<Branch> => {
     try {
       return await createBranchMutation.mutateAsync(branchData)
     } catch (error) {
@@ -67,7 +67,7 @@ export function useBranches() {
 
   // 지점 수정 mutation
   const updateBranchMutation = useMutation({
-    mutationFn: async ({ branchId, branchData }: { branchId: number; branchData: Partial<{ name: string; address: string }> }) => {
+    mutationFn: async ({ branchId, branchData }: { branchId: number; branchData: Partial<{ name: string; address?: string; latitude?: number; longitude?: number }> }) => {
       const { data } = await api.patch<Branch>(`/api/v1/branches/${branchId}`, branchData)
       return data
     },
@@ -76,7 +76,7 @@ export function useBranches() {
     },
   })
 
-  const updateBranch = async (branchId: number, branchData: Partial<{ name: string; address: string }>): Promise<Branch> => {
+  const updateBranch = async (branchId: number, branchData: Partial<{ name: string; address?: string; latitude?: number; longitude?: number }>): Promise<Branch> => {
     try {
       return await updateBranchMutation.mutateAsync({ branchId, branchData })
     } catch (error) {

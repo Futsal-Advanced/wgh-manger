@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Branch, Team } from '~/types';
+import type { Branch, Team, AddressData } from '~/types';
 
 const { isAdmin } = useAuth();
 const { branches, getTeamsByBranch, loadBranches, loadTeams, createBranch, updateBranch, deleteBranch, createTeam, updateTeam, deleteTeam } =
@@ -33,17 +33,32 @@ const editingBranch = ref<Branch | null>(null);
 const editingTeam = ref<{ team: Team | null; branchId: number | null }>({ team: null, branchId: null });
 
 // 폼 데이터
-const branchForm = ref({ name: '', address: '' });
+const branchForm = ref({
+  name: '',
+  address: '',
+  latitude: undefined as number | undefined,
+  longitude: undefined as number | undefined,
+});
 const teamForm = ref({ name: '', branchId: 0 });
 
 // 지점 생성/수정 모달 열기
 const openBranchModal = (branch?: Branch) => {
   if (branch) {
     editingBranch.value = branch;
-    branchForm.value = { name: branch.name, address: branch.address || '' };
+    branchForm.value = {
+      name: branch.name,
+      address: branch.address || '',
+      latitude: branch.latitude,
+      longitude: branch.longitude,
+    };
   } else {
     editingBranch.value = null;
-    branchForm.value = { name: '', address: '' };
+    branchForm.value = {
+      name: '',
+      address: '',
+      latitude: undefined,
+      longitude: undefined,
+    };
   }
   showBranchModal.value = true;
 };
@@ -129,6 +144,13 @@ const handleDeleteTeam = async (team: Team) => {
   } catch (error) {
     alert('삭제 중 오류가 발생했습니다.');
   }
+};
+
+// 주소 선택 핸들러
+const handleAddressSelect = (addressData: AddressData) => {
+  branchForm.value.address = addressData.address;
+  branchForm.value.latitude = addressData.latitude;
+  branchForm.value.longitude = addressData.longitude;
 };
 
 // 날짜 포맷
@@ -246,11 +268,11 @@ const formatDate = (dateStr: string) => {
           </div>
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-1"> 주소 </label>
-            <input
+            <AddressInput
               v-model="branchForm.address"
-              type="text"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-              placeholder="서울시 강남구..."
+              placeholder="주소를 검색하세요"
+              :disabled="isSaving"
+              @select="handleAddressSelect"
             />
           </div>
         </div>

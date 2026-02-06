@@ -85,6 +85,8 @@ export interface Branch {
   id: number
   name: string
   address?: string
+  latitude?: number
+  longitude?: number
   createdAt: string
   updatedAt?: string
 }
@@ -261,4 +263,19 @@ export interface CreditHistory {
   reason: string
   classId?: string
   createdAt: string
+}
+
+// 카카오 주소 검색 결과
+export interface KakaoAddress {
+  roadAddress: string
+  jibunAddress: string
+  zonecode: string
+  buildingName?: string
+}
+
+// 컴포넌트에서 사용할 주소 데이터
+export interface AddressData {
+  address: string
+  latitude: number
+  longitude: number
 }
