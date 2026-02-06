@@ -21,8 +21,6 @@ export function useStaff() {
   const loadStaff = async (params?: StaffSearchParams) => {
     try {
       isLoading.value = true;
-      // API 응답: { code, message, data: { items, pageInfo } }
-      // useApi interceptor가 data만 추출: { items, pageInfo }
       const { data } = await api.get<PaginatedResponse<Staff>>('/api/v1/users', {
         params: {
           ...params,

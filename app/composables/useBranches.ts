@@ -201,6 +201,22 @@ export function useBranches() {
     }
   }
 
+  // 팀에 코치 배정
+  const assignCoachToTeam = async (userId: number, teamId: number) => {
+    try {
+      const { data } = await api.post('/api/team/member/coach',
+        { teamId },
+        { params: { userId } }
+      )
+      // 팀 목록 갱신
+      queryClient.invalidateQueries({ queryKey: ['teams'] })
+      return data
+    } catch (error) {
+      console.error('Failed to assign coach to team:', error)
+      throw error
+    }
+  }
+
   // ============ Utilities ============
 
   // Loading state (combined)
@@ -258,6 +274,7 @@ export function useBranches() {
     updateTeam,
     deleteTeam,
     getTeamCoaches,
+    assignCoachToTeam,
     getTeamsByBranch,
     getBranchName,
     getTeamName,
