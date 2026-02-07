@@ -33,6 +33,16 @@ export interface MakeupTicket {
   usedLessonId?: number | null;
 }
 
+// 보강권 목록 조회 API 응답 아이템
+export interface MakeupTicketItem {
+  id: number;
+  totalCount: number;
+  remainingCount: number;
+  issuedYearMonth: string;
+  createdAt: string;
+  expiredAt: string;
+}
+
 // 보강권 지급 요청
 export interface MakeupTicketGrantRequest {
   userId: number;

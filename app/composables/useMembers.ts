@@ -1,4 +1,4 @@
-import type { User, Position, PaginatedResponse, PageInfo, TeamUser, MakeupTicketGrantRequest } from '~/types';
+import type { User, Position, PaginatedResponse, PageInfo, TeamUser, MakeupTicketGrantRequest, MakeupTicketItem } from '~/types';
 
 interface MemberSearchParams {
   userId?: number;
@@ -44,7 +44,7 @@ export function useMembers() {
   // 회원 상세 조회
   const getMemberById = async (userId: number): Promise<User> => {
     try {
-      const { data } = await api.get<User>(`/api/v1/users`, { params: { userId } });
+      const { data } = await api.get<User>(`/api/v1/users/${userId}`);
 
       return data;
     } catch (error) {
@@ -74,13 +74,10 @@ export function useMembers() {
     }
   };
 
-  // 팀 배정 (팀 사용자 등록)
+  // 팀 배정 (관리자/코치가 회원을 팀에 등록)
   const assignToTeam = async (userId: number, teamId: number): Promise<TeamUser> => {
     try {
-      const { data } = await api.post<TeamUser>('/api/v1/team-users/staff',
-        { teamId },
-        { params: { userId } }
-      );
+      const { data } = await api.post<TeamUser>('/api/team/member/staff', { teamId }, { params: { userId } });
       return data;
     } catch (error) {
       console.error('Failed to assign member to team:', error);
@@ -91,20 +88,35 @@ export function useMembers() {
   // 보강권 지급
   const grantMakeupTickets = async (grantData: MakeupTicketGrantRequest): Promise<void> => {
     try {
-      await api.post('/api/manager/makeup-ticket-grants', grantData);
+      await api.post('/api/v1/tickets/admin', grantData);
     } catch (error) {
       console.error('Failed to grant makeup tickets:', error);
       throw error;
     }
   };
 
+  // 보강권 목록 조회
+  const getMemberTickets = async (
+    userId: number,
+    params?: { yearMonth?: string; page?: number; size?: number },
+  ): Promise<PaginatedResponse<MakeupTicketItem>> => {
+    try {
+      const { data } = await api.get<PaginatedResponse<MakeupTicketItem>>(`/api/v1/tickets/${userId}`, {
+        params: {
+          yearMonth: params?.yearMonth,
+          page: params?.page ?? 0,
+          size: params?.size ?? 20,
+        },
+      });
+      return data;
+    } catch (error) {
+      console.error('Failed to get member tickets:', error);
+      throw error;
+    }
+  };
+
   // 회원 생성 (관리자용)
-  const createMember = async (memberData: {
-    name: string;
-    role?: string;
-    uniformNumber?: number;
-    position?: Position;
-  }): Promise<User> => {
+  const createMember = async (memberData: { name: string; role?: string; uniformNumber?: number; position?: Position }): Promise<User> => {
     try {
       const { data } = await api.post<User>('/api/manager/users/admin', {
         ...memberData,
@@ -149,6 +161,7 @@ export function useMembers() {
     updateMember,
     assignToTeam,
     grantMakeupTickets,
+    getMemberTickets,
     createMember,
     assignMemberToTeam,
     getMemberCountByTeam,

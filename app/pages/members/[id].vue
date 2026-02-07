@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import type { Position, User, MakeupTicketGrantRequest } from '~/types';
+import type { Position, User, MakeupTicketGrantRequest, MakeupTicketItem, PageInfo } from '~/types';
 
 const route = useRoute();
 const router = useRouter();
 const memberId = Number(route.params.id);
 
 const { isAdmin } = useAuth();
-const { findMemberById, getMemberById, updateMember, assignToTeam, grantMakeupTickets } = useMembers();
+const { getMemberById, updateMember, assignToTeam, grantMakeupTickets, getMemberTickets } = useMembers();
 const { teams, branches, loadTeams, loadBranches, getBranchName } = useBranches();
 
 const member = ref<User | null>(null);
@@ -33,6 +33,11 @@ const ticketGrantForm = ref<MakeupTicketGrantRequest>({
   memo: '',
 });
 
+// 보강권 목록
+const tickets = ref<MakeupTicketItem[]>([]);
+const ticketsPageInfo = ref<PageInfo>({ page: 0, size: 20, hasNext: false });
+const isLoadingTickets = ref(false);
+
 // 권한 체크 및 데이터 로드
 onMounted(async () => {
   if (!isAdmin.value) {
@@ -43,12 +48,12 @@ onMounted(async () => {
   try {
     await Promise.all([loadTeams(), loadBranches()]);
 
-    // 로컬 캐시에서 회원 정보 찾기 (API 호출 없음)
-    member.value = findMemberById(memberId);
+    // API에서 회원 정보 가져오기
+    member.value = await getMemberById(memberId);
 
-    // 캐시에 없으면 목록 페이지로 리다이렉트
+    // 회원 정보가 없으면 목록 페이지로 리다이렉트
     if (!member.value) {
-      console.warn('Member not found in cache, redirecting to list');
+      console.warn('Member not found, redirecting to list');
       await router.push('/members');
       return;
     }
@@ -63,12 +68,29 @@ onMounted(async () => {
     const nextMonth = new Date();
     nextMonth.setMonth(nextMonth.getMonth() + 1);
     ticketGrantForm.value.expiredAt = nextMonth.toISOString().slice(0, 16);
+
+    // 보강권 목록 로드
+    await loadTickets();
   } catch (error) {
     console.error('Failed to load member:', error);
   } finally {
     isLoading.value = false;
   }
 });
+
+// 보강권 목록 로드
+const loadTickets = async (page = 0) => {
+  try {
+    isLoadingTickets.value = true;
+    const response = await getMemberTickets(memberId, { page, size: 20 });
+    tickets.value = response.items;
+    ticketsPageInfo.value = response.pageInfo;
+  } catch (error) {
+    console.error('Failed to load tickets:', error);
+  } finally {
+    isLoadingTickets.value = false;
+  }
+};
 
 // 최신 정보 새로고침
 const refreshMemberData = async () => {
@@ -146,13 +168,12 @@ const handleAssignTeam = async () => {
     await assignToTeam(member.value.id, teamAssignForm.value.teamId);
     showTeamAssignModal.value = false;
 
-    // 최신 정보 자동 새로고침
-    await refreshMemberData();
-
     // 폼 초기화
     teamAssignForm.value.teamId = 0;
 
     alert('팀 배정이 완료되었습니다.');
+
+    await refreshMemberData();
   } catch (error) {
     console.error('Failed to assign team:', error);
     alert('팀 배정 중 오류가 발생했습니다.');
@@ -177,7 +198,7 @@ const handleGrantTickets = async () => {
     showTicketGrantModal.value = false;
 
     // 최신 정보 자동 새로고침
-    await refreshMemberData();
+    await Promise.all([refreshMemberData(), loadTickets()]);
 
     // 폼 초기화
     ticketGrantForm.value.count = 1;
@@ -337,28 +358,23 @@ const formatDateTime = (dateStr: string) => {
           </div>
           <div class="p-4 bg-gray-50">
             <div class="text-center">
-              <p class="text-3xl font-bold text-primary-600">{{ member.ticketCount || 0 }}</p>
+              <p class="text-3xl font-bold text-primary-600">{{ tickets.length || 0 }}</p>
               <p class="text-sm text-gray-500 mt-1">보유 보강권</p>
             </div>
           </div>
-          <div v-if="member.makeupTickets && member.makeupTickets.length > 0" class="divide-y divide-gray-100">
-            <div v-for="ticket in member.makeupTickets" :key="ticket.id" class="p-4">
+          <!-- 로딩 -->
+          <div v-if="isLoadingTickets" class="p-8 text-center">
+            <div class="w-8 h-8 border-4 border-primary-200 border-t-primary-600 rounded-full animate-spin mx-auto"></div>
+          </div>
+          <div v-else-if="tickets.length > 0" class="divide-y divide-gray-100">
+            <div v-for="ticket in tickets" :key="ticket.id" class="p-4">
               <div class="flex items-center justify-between">
                 <div>
                   <div class="flex items-center gap-2">
-                    <span
-                      class="badge"
-                      :class="{
-                        'badge-green': ticket.status === 'AVAILABLE',
-                        'badge-gray': ticket.status === 'USED',
-                        'badge-red': ticket.status === 'EXPIRED',
-                      }"
-                    >
-                      {{ ticketStatusLabels[ticket.status] }}
-                    </span>
-                    <span class="text-sm text-gray-600">{{ ticket.issuedYearMonth }}</span>
+                    <span class="text-sm font-medium text-gray-900">{{ ticket.issuedYearMonth }}</span>
+                    <span class="badge badge-blue">{{ ticket.remainingCount }} / {{ ticket.totalCount }}</span>
                   </div>
-                  <p class="text-sm text-gray-500 mt-1">발급: {{ formatDateTime(ticket.issuedAt) }}</p>
+                  <p class="text-sm text-gray-500 mt-1">발급: {{ formatDateTime(ticket.createdAt) }}</p>
                   <p class="text-sm text-gray-500">만료: {{ formatDateTime(ticket.expiredAt) }}</p>
                 </div>
               </div>
@@ -429,7 +445,7 @@ const formatDateTime = (dateStr: string) => {
             >
               <option :value="0">팀을 선택하세요</option>
               <option v-for="team in teams" :key="team.id" :value="team.id">
-                {{ team.id ? getBranchName(team.id) : '지점 미정' }} - {{ team.name }}
+                {{ team.branchId ? getBranchName(team.branchId) : '지점 미정' }} - {{ team.name }}
               </option>
             </select>
             <p class="text-xs text-gray-500 mt-1">팀에 배정되면 자동으로 승인 상태가 됩니다</p>
