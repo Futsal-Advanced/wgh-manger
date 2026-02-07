@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import type { UserRole, Staff } from '~/types';
+import type { UserRole, User } from '~/types';
 
 const route = useRoute();
 const router = useRouter();
 const staffId = Number(route.params.id);
 
 const { isAdmin } = useAuth();
-const { staffList, updateStaffRole, assignCoachToTeam, removeCoachFromTeam, activateStaff, deactivateStaff } = useStaff();
+const { getStaffById, updateStaffRole, assignCoachToTeam, removeCoachFromTeam, activateStaff, deactivateStaff } = useStaff();
 const { teams, loadTeams, getBranchName } = useBranches();
 
-const staffMember = ref<Staff | null>(null);
+const staffMember = ref<User | null>(null);
 const isLoading = ref(true);
 const isSaving = ref(false);
 
@@ -31,21 +31,16 @@ onMounted(async () => {
   try {
     await loadTeams();
 
-    // 로컬 캐시에서 스텝 정보 찾기 (API 호출 없음)
-    staffMember.value = staffList.value.find((s) => s.id === staffId) || null;
+    // GET /api/v1/users API로 스텝 정보 조회
+    staffMember.value = await getStaffById(staffId);
 
-    // 캐시에 없으면 목록 페이지로 리다이렉트
-    if (!staffMember.value) {
-      console.warn('Staff not found in cache, redirecting to list');
-      await router.push('/staff');
-      return;
-    }
-
-    // 편집 폼 초기화
+    // 편집 폼 초기화 (teamUsers 사용)
     editForm.value.role = staffMember.value.role;
     editForm.value.teamIds = staffMember.value.teamUsers?.map((t) => t.teamId) || [];
   } catch (error) {
     console.error('Failed to load staff:', error);
+    alert('스텝 정보를 불러오는데 실패했습니다.');
+    await router.push('/staff');
   } finally {
     isLoading.value = false;
   }
@@ -124,8 +119,10 @@ const handleSaveRole = async () => {
 
     // Role 변경
     if (editForm.value.role !== staffMember.value.role) {
-      const updated = await updateStaffRole(staffId, editForm.value.role);
-      staffMember.value = updated;
+      await updateStaffRole(staffId, editForm.value.role);
+
+      // 스태프 정보 새로고침 (GET /api/v1/users API로 조회)
+      staffMember.value = await getStaffById(staffId);
     }
 
     isEditRoleMode.value = false;
@@ -183,9 +180,11 @@ const handleSaveTeams = async () => {
       }
     }
 
-    // 스태프 정보 새로고침
-    const updatedStaff = await useStaff().getStaffById(staffId);
-    staffMember.value = updatedStaff;
+    // 스태프 정보 새로고침 (GET /api/v1/users API로 조회)
+    staffMember.value = await getStaffById(staffId);
+
+    // 편집 폼도 업데이트
+    editForm.value.teamIds = staffMember.value.teamUsers?.map((t) => t.teamId) || [];
 
     isEditTeamMode.value = false;
     alert('팀 배정이 저장되었습니다.');
@@ -206,13 +205,14 @@ const handleToggleStatus = async () => {
 
   try {
     isSaving.value = true;
-    let updated;
     if (staffMember.value.isActive) {
-      updated = await deactivateStaff(staffId);
+      await deactivateStaff(staffId);
     } else {
-      updated = await activateStaff(staffId);
+      await activateStaff(staffId);
     }
-    staffMember.value = updated;
+
+    // 스태프 정보 새로고침 (GET /api/v1/users API로 조회)
+    staffMember.value = await getStaffById(staffId);
     alert(`${action}되었습니다.`);
   } catch (error) {
     alert(`${action} 처리 중 오류가 발생했습니다.`);

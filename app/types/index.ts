@@ -52,6 +52,10 @@ export interface User {
   uniformNumber?: number;
   position?: Position;
   ticketCount?: number;
+  isActive?: boolean;
+  profileCompleted?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
   teamUsers?: TeamUser[];
   makeupTickets?: MakeupTicket[];
 }
@@ -182,13 +186,35 @@ export interface ClassParticipant {
   cancelReason?: string;
 }
 
+// 코칭스텝 팀 정보 (GET /api/manager/teams/coaches 응답용)
+export interface CoachTeamInfo {
+  teamId: number;
+  teamName: string;
+  branchName: string;
+  branchId?: number;
+  status: 'APPROVED' | 'PENDING' | 'REJECTED';
+  isActive: boolean;
+  joinedAt: string;
+}
+
+// 코칭스텝 (GET /api/manager/teams/coaches 응답용)
+export interface CoachStaff {
+  userId: number;
+  userName: string;
+  role: UserRole;
+  uniformNumber?: number;
+  position?: Position;
+  teams: CoachTeamInfo[];
+}
+
 // 코칭스텝
 export interface Staff {
   id: number;
-  kakaoId: number;
+  kakaoId?: number;
   name: string;
   role: UserRole;
-  teamUsers: Team[]; // 복수 팀 가능
+  teamUsers?: Team[]; // 복수 팀 가능 (레거시)
+  teams?: CoachTeamInfo[]; // 새 API용
   isActive: boolean;
   createdAt: string;
   updatedAt?: string;
@@ -236,6 +262,25 @@ export interface LessonCreateRequest {
   teamId?: number;
   capacity?: number;
   openAt?: string;
+}
+
+// 출석 상태
+export type AttendanceStatus = 'PENDING' | 'ATTENDED' | 'ABSENT';
+
+// 출석 정보
+export interface Attendance {
+  id: number;
+  userId?: number; // API 응답에 없을 수 있음, 출석 체크 시 필요
+  lessonName: string;
+  lessonAt: string;
+  userName: string;
+  attendanceStatus: AttendanceStatus;
+  checkedAt?: string;
+}
+
+// 출석 상태 업데이트 요청
+export interface AttendanceUpdateRequest {
+  status: AttendanceStatus;
 }
 
 // 감사 로그 타입

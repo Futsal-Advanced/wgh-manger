@@ -2,15 +2,21 @@
 import type { UserRole, Staff } from '~/types';
 
 const { isAdmin } = useAuth();
-const { staffList, coachStaff, pendingStaff, loadStaff, pageInfo } = useStaff();
+const { useStaffQuery } = useStaff();
 const { branches, teams, loadTeams, getBranchName } = useBranches();
-
-// 로컬 페이지 상태
-const currentPage = ref(0);
 
 // 검색 필터
 const searchKeyword = ref('');
 const searchTeamId = ref<number | null>(null);
+
+// 검색 파라미터
+const searchParams = computed(() => ({
+  keyword: searchKeyword.value || undefined,
+  teamId: searchTeamId.value || undefined,
+}));
+
+// Vue Query로 스텝 목록 조회
+const { staffList, pageInfo, isLoading, isFetching, refetch, formattedLastUpdated } = useStaffQuery(searchParams);
 
 // 권한 체크 및 초기 로드
 onMounted(async () => {
@@ -19,16 +25,14 @@ onMounted(async () => {
     return;
   }
   await loadTeams();
-  // COACH와 PENDING을 한 번에 가져오기 (role 필터 없이 전체 조회)
-  await loadStaff({
-    keyword: searchKeyword.value || undefined,
-    teamId: searchTeamId.value || undefined,
-    page: 0,
-  });
 });
 
 // 탭 상태 (코치가 먼저)
 const activeTab = ref<'coach' | 'pending'>('coach');
+
+// 코치와 승인 대기 필터링
+const coachStaff = computed(() => staffList.value.filter((s) => s.role === 'COACH' || s.role === 'ADMIN'));
+const pendingStaff = computed(() => staffList.value.filter((s) => s.role === 'PENDING'));
 
 const displayedStaff = computed(() => {
   if (activeTab.value === 'coach') return coachStaff.value;
@@ -70,58 +74,42 @@ const getRoleBadgeClass = (role: UserRole) => {
 // 팀 이름 가져오기 (지점-팀 형식)
 const getTeamNames = (teamList: Staff['teams']) => {
   if (!teamList || teamList.length === 0) return '팀 미배정';
-  return teamList.map((t) => `${getBranchName(t.branchId || 0)} - ${t.name}`).join(', ');
-};
-
-// 검색 실행 (COACH와 PENDING을 모두 가져옴)
-const handleSearch = async (page = 0) => {
-  await loadStaff({
-    keyword: searchKeyword.value || undefined,
-    teamId: searchTeamId.value || undefined,
-    page,
-  });
-};
-
-// 페이지 변경
-const handlePageChange = (page: number) => {
-  currentPage.value = page;
-  handleSearch(page);
+  return teamList.map((t) => `${t.branchName} - ${t.teamName}`).join(', ');
 };
 </script>
 
 <template>
   <div class="space-y-4">
     <!-- 헤더 -->
-    <div class="space-y-4">
-      <div>
-        <h1 class="text-2xl font-bold text-gray-900">코칭스텝 관리</h1>
-        <p class="text-sm text-gray-500 mt-1">코칭스텝의 권한과 팀 배정을 관리합니다</p>
-      </div>
+    <RefreshHeader
+      title="코칭스텝 관리"
+      description="코칭스텝의 권한과 팀 배정을 관리합니다"
+      :last-updated="formattedLastUpdated"
+      :is-fetching="isFetching"
+      @refresh="refetch"
+    />
 
-      <!-- 검색 필터 -->
-      <div class="card p-4">
-        <div class="flex flex-col sm:flex-row gap-3">
-          <div class="flex-1">
-            <input
-              v-model="searchKeyword"
-              type="text"
-              placeholder="이름으로 검색..."
-              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-              @keyup.enter="handleSearch()"
-            />
-          </div>
-          <div class="sm:w-48">
-            <select
-              v-model="searchTeamId"
-              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-            >
-              <option :value="null">전체 팀</option>
-              <option v-for="team in teams" :key="team.id" :value="team.id">
-                {{ getBranchName(team.branchId || 0) }} - {{ team.name }}
-              </option>
-            </select>
-          </div>
-          <button class="btn btn-primary whitespace-nowrap" @click="handleSearch()">검색</button>
+    <!-- 검색 필터 -->
+    <div class="card p-4">
+      <div class="flex flex-col sm:flex-row gap-3">
+        <div class="flex-1">
+          <input
+            v-model="searchKeyword"
+            type="text"
+            placeholder="이름으로 검색..."
+            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+          />
+        </div>
+        <div class="sm:w-48">
+          <select
+            v-model="searchTeamId"
+            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+          >
+            <option :value="null">전체 팀</option>
+            <option v-for="team in teams" :key="team.id" :value="team.id">
+              {{ getBranchName(team.branchId || 0) }} - {{ team.name }}
+            </option>
+          </select>
         </div>
       </div>
     </div>
@@ -178,15 +166,6 @@ const handlePageChange = (page: number) => {
         <div v-if="displayedStaff.length === 0" class="p-8 text-center text-gray-500">
           <p v-if="activeTab === 'pending'">승인 대기 중인 스텝이 없습니다</p>
           <p v-else>코치가 없습니다</p>
-        </div>
-      </div>
-
-      <!-- 페이지네이션 -->
-      <div v-if="currentPage > 0 || pageInfo.hasNext" class="p-4 border-t border-gray-100">
-        <div class="flex items-center justify-center gap-2">
-          <button class="btn btn-outline text-sm" :disabled="currentPage === 0" @click="handlePageChange(currentPage - 1)">이전</button>
-          <span class="text-sm text-gray-600"> 페이지 {{ currentPage + 1 }} </span>
-          <button class="btn btn-outline text-sm" :disabled="!pageInfo.hasNext" @click="handlePageChange(currentPage + 1)">다음</button>
         </div>
       </div>
     </div>

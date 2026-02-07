@@ -1,4 +1,4 @@
-import type { Staff, StaffStatus, StaffUpdateData, UserRole, PaginatedResponse, PageInfo } from '~/types';
+import type { Staff, CoachStaff, StaffStatus, StaffUpdateData, UserRole, PaginatedResponse, PageInfo } from '~/types';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query';
 
 interface StaffSearchParams {
@@ -19,19 +19,79 @@ export function useStaff() {
   const { api } = useApi();
   const queryClient = useQueryClient();
 
-  // 스텝 목록 로드
+  // 스텝 목록 조회 (Vue Query)
+  const useStaffQuery = (params: Ref<StaffSearchParams>) => {
+    const lastUpdated = ref<Date | null>(null);
+
+    const query = useQuery({
+      queryKey: ['staff', params],
+      queryFn: async () => {
+        const { data } = await api.get<PaginatedResponse<CoachStaff>>('/api/manager/teams/coaches', {
+          params: {
+            teamId: params.value.teamId,
+            keyword: params.value.keyword,
+          },
+        });
+
+        lastUpdated.value = new Date();
+
+        // CoachStaff를 Staff 형식으로 변환
+        const staffList = data.items.map((coachStaff) => ({
+          id: coachStaff.userId,
+          name: coachStaff.userName,
+          role: coachStaff.role,
+          teams: coachStaff.teams,
+          isActive: coachStaff.teams.some((t) => t.isActive),
+          createdAt: coachStaff.teams[0]?.joinedAt || new Date().toISOString(),
+        }));
+
+        return {
+          items: staffList,
+          pageInfo: data.pageInfo,
+        };
+      },
+      staleTime: 5 * 60 * 1000, // 5분
+      gcTime: 10 * 60 * 1000,
+    });
+
+    // 마지막 업데이트 시간 포맷팅
+    const formattedLastUpdated = computed(() => {
+      if (!lastUpdated.value) return '';
+      const date = lastUpdated.value;
+      return `${date.getMonth() + 1}월 ${date.getDate()}일 ${date.getHours()}시 ${date.getMinutes()}분`;
+    });
+
+    return {
+      staffList: computed(() => query.data.value?.items || []),
+      pageInfo: computed(() => query.data.value?.pageInfo || { page: 0, size: 20, hasNext: false }),
+      isLoading: query.isLoading,
+      isFetching: query.isFetching,
+      refetch: query.refetch,
+      lastUpdated,
+      formattedLastUpdated,
+    };
+  };
+
+  // 스텝 목록 로드 (레거시 - 호환성 유지)
   const loadStaff = async (params?: StaffSearchParams) => {
     try {
       isLoading.value = true;
-      const { data } = await api.get<PaginatedResponse<Staff>>('/api/v1/users', {
+      const { data } = await api.get<PaginatedResponse<CoachStaff>>('/api/manager/teams/coaches', {
         params: {
-          ...params,
-          page: params?.page ?? 0,
-          size: params?.size ?? 20,
-          sort: params?.sort ?? 'name,asc',
+          teamId: params?.teamId,
+          keyword: params?.keyword,
         },
       });
-      staffList.value = data.items;
+
+      // CoachStaff를 Staff 형식으로 변환
+      staffList.value = data.items.map((coachStaff) => ({
+        id: coachStaff.userId,
+        name: coachStaff.userName,
+        role: coachStaff.role,
+        teams: coachStaff.teams,
+        isActive: coachStaff.teams.some((t) => t.isActive),
+        createdAt: coachStaff.teams[0]?.joinedAt || new Date().toISOString(),
+      }));
       pageInfo.value = data.pageInfo;
     } catch (error) {
       console.error('Failed to load staff:', error);
@@ -41,11 +101,22 @@ export function useStaff() {
     }
   };
 
-  // 스텝 상세 조회
-  const getStaffById = async (staffId: number): Promise<Staff> => {
+  // 스텝 상세 조회 (GET /api/v1/users로 검색)
+  const getStaffById = async (staffId: number): Promise<User> => {
     try {
-      const { data } = await api.get<Staff>(`/api/v1/users/${staffId}`);
-      return data;
+      // userId로 검색 (결과가 배열로 반환됨)
+      const { data } = await api.get<PaginatedResponse<User>>('/api/v1/users', {
+        params: {
+          userId: staffId,
+        },
+      });
+
+      if (!data.items || data.items.length === 0) {
+        throw new Error('Staff not found');
+      }
+
+      // 첫 번째 항목 반환 (userId로 검색하면 단일 결과)
+      return data.items[0];
     } catch (error) {
       console.error('Failed to get staff:', error);
       throw error;
@@ -141,6 +212,7 @@ export function useStaff() {
   const pendingStaff = computed(() => staffList.value.filter((s) => s.role === 'PENDING'));
 
   return {
+    useStaffQuery,
     staffList: readonly(staffList),
     isLoading: readonly(isLoading),
     pageInfo: readonly(pageInfo),
