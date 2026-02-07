@@ -15,9 +15,11 @@ const handleLogin = async () => {
     <div class="card p-8">
       <!-- Logo -->
       <div class="text-center mb-8">
-        <div class="w-16 h-16 bg-primary-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
-          <span class="text-white font-bold text-2xl">W</span>
-        </div>
+        <img
+          src="/logo.jpg"
+          alt="WGH Manager Logo"
+          class="w-20 h-20 rounded-2xl object-cover mx-auto mb-4 shadow-md"
+        />
         <h1 class="text-2xl font-bold text-gray-900">WGH Manager</h1>
         <p class="text-gray-500 mt-1">아카데미 관리 시스템</p>
       </div>

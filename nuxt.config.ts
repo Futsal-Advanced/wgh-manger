@@ -10,17 +10,24 @@ export default defineNuxtConfig({
   app: {
     head: {
       title: 'WGH Manager - 아카데미 관리 시스템',
-      meta: [{ name: 'description', content: '풋살/축구 아카데미 관리자 콘솔' }],
-      link: [{ rel: 'stylesheet', href: 'https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css' }],
+      meta: [
+        { name: 'description', content: '풋살/축구 아카데미 관리자 콘솔' },
+        { name: 'theme-color', content: '#2563eb' }, // primary color
+      ],
+      link: [
+        { rel: 'stylesheet', href: 'https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css' },
+        { rel: 'icon', type: 'image/jpeg', href: '/logo.jpg' },
+        { rel: 'apple-touch-icon', href: '/logo.jpg' },
+      ],
     },
     layoutTransition: {
       name: 'layout',
-      mode: 'out-in'
+      mode: 'out-in',
     },
     pageTransition: {
       name: 'page',
-      mode: 'out-in'
-    }
+      mode: 'out-in',
+    },
   },
 
   tailwindcss: {

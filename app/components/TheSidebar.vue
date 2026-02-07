@@ -43,12 +43,14 @@ const handleNavClick = () => {
   >
     <!-- Logo -->
     <div class="h-16 flex items-center px-4 border-b border-gray-200">
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 bg-primary-600 rounded-xl flex items-center justify-center">
-          <span class="text-white font-bold text-lg">W</span>
-        </div>
+      <NuxtLink to="/dashboard" class="flex items-center gap-3 hover:opacity-80 transition-opacity">
+        <img
+          src="/logo.jpg"
+          alt="WGH Manager Logo"
+          class="w-10 h-10 rounded-xl object-cover"
+        />
         <span v-show="isOpen" class="font-bold text-lg text-gray-900 whitespace-nowrap"> WGH Manager </span>
-      </div>
+      </NuxtLink>
     </div>
 
     <!-- Navigation -->
