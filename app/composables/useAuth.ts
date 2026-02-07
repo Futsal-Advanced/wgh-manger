@@ -77,7 +77,8 @@ export function useAuth() {
       user.value = data;
     } catch (error) {
       console.error('Failed to fetch current user:', error);
-      clearTokens();
+      // 401은 인터셉터가 처리 (토큰 제거 + 로그인 리다이렉트)
+      // 다른 오류는 토큰 유지하여 인증 상태 보존
       throw error;
     }
   };
@@ -113,8 +114,9 @@ export function useAuth() {
       try {
         await fetchCurrentUser();
       } catch (error) {
-        // 토큰이 만료되었거나 유효하지 않으면 제거
-        clearTokens();
+        // 401은 인터셉터가 처리 (토큰 제거 + 로그인 리다이렉트)
+        // 다른 오류(네트워크, 서버 장애)는 토큰 유지
+        // 사용자가 새로고침하거나 재시도하면 복구 가능
       }
     }
 
