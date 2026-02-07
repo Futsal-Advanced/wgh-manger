@@ -98,6 +98,38 @@ export function useMembers() {
     }
   };
 
+  // 회원 생성 (관리자용)
+  const createMember = async (memberData: {
+    name: string;
+    role?: string;
+    uniformNumber?: number;
+    position?: Position;
+  }): Promise<User> => {
+    try {
+      const { data } = await api.post<User>('/api/manager/users/admin', {
+        ...memberData,
+        role: 'MEMBER',
+      });
+      // 로컬 목록에 추가
+      members.value.push(data);
+      return data;
+    } catch (error) {
+      console.error('Failed to create member:', error);
+      throw error;
+    }
+  };
+
+  // 기존 회원을 팀에 배정
+  const assignMemberToTeam = async (userId: number, teamId: number): Promise<TeamUser> => {
+    try {
+      const { data } = await api.post<TeamUser>('/api/team/member/staff', { teamId }, { params: { userId } });
+      return data;
+    } catch (error) {
+      console.error('Failed to assign member to team:', error);
+      throw error;
+    }
+  };
+
   // 팀별 회원 수
   const getMemberCountByTeam = (teamId: number) => {
     return members.value.filter((m) => m.teamId === teamId).length;
@@ -117,6 +149,8 @@ export function useMembers() {
     updateMember,
     assignToTeam,
     grantMakeupTickets,
+    createMember,
+    assignMemberToTeam,
     getMemberCountByTeam,
   };
 }

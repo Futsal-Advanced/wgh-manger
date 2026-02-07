@@ -3,7 +3,7 @@ import type { Position } from '~/types'
 
 const { isAdmin } = useAuth()
 const { teams, loadTeams, getTeamName } = useBranches()
-const { members, loadMembers, pageInfo, isLoading } = useMembers()
+const { members, loadMembers, pageInfo, isLoading, createMember } = useMembers()
 
 // 필터 상태
 const searchQuery = ref('')
@@ -14,6 +14,17 @@ const filterNoTeam = ref(false)
 // 페이지네이션
 const currentPage = ref(0)
 const pageSize = ref(20)
+
+// 모달 상태
+const showCreateModal = ref(false)
+const isSaving = ref(false)
+
+// 폼 데이터
+const memberForm = ref({
+  name: '',
+  uniformNumber: undefined as number | undefined,
+  position: null as Position | null,
+})
 
 // 권한 체크 및 데이터 로드
 onMounted(async () => {
@@ -74,6 +85,43 @@ const resetFilters = () => {
   currentPage.value = 0
   loadMembersWithFilters()
 }
+
+// 회원 생성 모달 열기
+const openCreateModal = () => {
+  memberForm.value = {
+    name: '',
+    uniformNumber: undefined,
+    position: null,
+  }
+  showCreateModal.value = true
+}
+
+// 회원 생성
+const handleCreateMember = async () => {
+  if (!memberForm.value.name.trim()) {
+    alert('이름을 입력해주세요.')
+    return
+  }
+
+  if (isSaving.value) return
+
+  try {
+    isSaving.value = true
+    await createMember({
+      name: memberForm.value.name,
+      uniformNumber: memberForm.value.uniformNumber,
+      position: memberForm.value.position || undefined,
+    })
+    showCreateModal.value = false
+    await loadMembersWithFilters()
+    alert('회원이 추가되었습니다.')
+  } catch (error) {
+    console.error('Failed to create member:', error)
+    alert('회원 추가 중 오류가 발생했습니다.')
+  } finally {
+    isSaving.value = false
+  }
+}
 </script>
 
 <template>
@@ -81,8 +129,14 @@ const resetFilters = () => {
     <!-- 헤더 -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <h1 class="text-2xl font-bold text-gray-900">회원 관리</h1>
-      <div class="text-sm text-gray-500">
-        총 {{ filteredMembers.length }}명
+      <div class="flex items-center gap-4">
+        <div class="text-sm text-gray-500">
+          총 {{ filteredMembers.length }}명
+        </div>
+        <button class="btn btn-primary flex items-center gap-2" @click="openCreateModal">
+          <IconBase name="plus" class="w-4 h-4" />
+          회원 추가
+        </button>
       </div>
     </div>
 
@@ -227,6 +281,79 @@ const resetFilters = () => {
 
       <div v-if="!isLoading && filteredMembers.length === 0" class="p-8 text-center text-gray-500">
         검색 결과가 없습니다
+      </div>
+    </div>
+
+    <!-- 회원 추가 모달 -->
+    <div
+      v-if="showCreateModal"
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
+      @click.self="showCreateModal = false"
+    >
+      <div class="card p-6 w-full max-w-md">
+        <h3 class="text-lg font-semibold text-gray-900 mb-4">회원 추가</h3>
+
+        <div class="space-y-4">
+          <!-- 이름 -->
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">
+              이름 <span class="text-red-500">*</span>
+            </label>
+            <input
+              v-model="memberForm.name"
+              type="text"
+              placeholder="이름을 입력하세요"
+              class="input"
+            />
+          </div>
+
+          <!-- 등번호 -->
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">
+              등번호
+            </label>
+            <input
+              v-model.number="memberForm.uniformNumber"
+              type="number"
+              placeholder="등번호를 입력하세요"
+              class="input"
+            />
+          </div>
+
+          <!-- 포지션 -->
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">
+              포지션
+            </label>
+            <select v-model="memberForm.position" class="input">
+              <option :value="null">선택 안 함</option>
+              <option v-for="(label, key) in positionLabels" :key="key" :value="key">
+                {{ label }}
+              </option>
+            </select>
+          </div>
+
+          <div class="text-sm text-gray-500 bg-gray-50 p-3 rounded-lg">
+            <p>💡 회원을 생성한 후 팀 배정은 별도로 진행할 수 있습니다.</p>
+          </div>
+        </div>
+
+        <div class="flex gap-2 mt-6">
+          <button
+            class="btn btn-primary flex-1"
+            :disabled="!memberForm.name.trim() || isSaving"
+            @click="handleCreateMember"
+          >
+            {{ isSaving ? '추가 중...' : '회원 추가' }}
+          </button>
+          <button
+            class="btn btn-outline flex-1"
+            :disabled="isSaving"
+            @click="showCreateModal = false"
+          >
+            취소
+          </button>
+        </div>
       </div>
     </div>
   </div>
