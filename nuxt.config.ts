@@ -13,6 +13,14 @@ export default defineNuxtConfig({
       meta: [{ name: 'description', content: '풋살/축구 아카데미 관리자 콘솔' }],
       link: [{ rel: 'stylesheet', href: 'https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css' }],
     },
+    layoutTransition: {
+      name: 'layout',
+      mode: 'out-in'
+    },
+    pageTransition: {
+      name: 'page',
+      mode: 'out-in'
+    }
   },
 
   tailwindcss: {
