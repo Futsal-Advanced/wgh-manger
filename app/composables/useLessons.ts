@@ -114,7 +114,12 @@ export function useLessons() {
 
   // 오늘 수업
   const todayLessons = computed(() => {
-    const today = new Date().toISOString().split('T')[0];
+    // 로컬 날짜를 YYYY-MM-DD 형식으로 변환
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    const today = `${year}-${month}-${day}`;
     return lessons.value.filter((lesson) => lesson.startAt.startsWith(today));
   });
 
@@ -132,7 +137,12 @@ export function useLessons() {
 
   // 특정 날짜의 수업 조회
   const getLessonsByDate = (date: Date) => {
-    const dateKey = date.toISOString().split('T')[0];
+    // 로컬 날짜를 YYYY-MM-DD 형식으로 변환 (타임존 문제 방지)
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    const dateKey = `${year}-${month}-${day}`;
+
     return lessons.value
       .filter((lesson) => lesson.startAt.startsWith(dateKey))
       .sort((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime());
@@ -149,14 +159,16 @@ export function useLessons() {
       }
     > = {};
 
-    const startDate = new Date(year, month, 1);
-    const endDate = new Date(year, month + 1, 0);
+    // 월의 시작일과 종료일을 YYYY-MM-DD 형식으로 생성
+    const monthStr = String(month + 1).padStart(2, '0');
+    const yearMonthPrefix = `${year}-${monthStr}`;
 
     lessons.value.forEach((lesson) => {
-      const lessonDate = new Date(lesson.startAt);
-      if (lessonDate >= startDate && lessonDate <= endDate) {
-        const dateKey = lessonDate.toISOString().split('T')[0];
+      // API 응답의 날짜 문자열에서 YYYY-MM-DD 추출
+      const dateKey = lesson.startAt.substring(0, 10);
 
+      // 해당 월의 수업인지 확인
+      if (dateKey.startsWith(yearMonthPrefix)) {
         if (!summary[dateKey]) {
           summary[dateKey] = { team: 0, open: 0, hasWaitlist: false };
         }

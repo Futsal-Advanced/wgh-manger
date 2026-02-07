@@ -53,14 +53,17 @@ const monthSummary = computed(() => {
 
   const year = currentDate.value.getFullYear();
   const month = currentDate.value.getMonth();
-  const startDate = new Date(year, month, 1);
-  const endDate = new Date(year, month + 1, 0);
+
+  // 월의 YYYY-MM 형식 생성
+  const monthStr = String(month + 1).padStart(2, '0');
+  const yearMonthPrefix = `${year}-${monthStr}`;
 
   props.lessons.forEach((lesson) => {
-    const lessonDate = new Date(lesson.startAt);
-    if (lessonDate >= startDate && lessonDate <= endDate) {
-      const dateKey = lessonDate.toISOString().split('T')[0];
+    // API 응답 문자열에서 직접 날짜 추출 (타임존 문제 방지)
+    const dateKey = lesson.startAt.substring(0, 10);
 
+    // 해당 월의 수업인지 확인
+    if (dateKey.startsWith(yearMonthPrefix)) {
       if (!summary[dateKey]) {
         summary[dateKey] = { team: 0, open: 0, hasWaitlist: false };
       }
@@ -83,7 +86,12 @@ const monthSummary = computed(() => {
 
 // 특정 날짜의 수업 조회
 const getLessonsByDate = (date: Date) => {
-  const dateKey = date.toISOString().split('T')[0];
+  // 로컬 날짜를 YYYY-MM-DD 형식으로 변환 (타임존 문제 방지)
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  const dateKey = `${year}-${month}-${day}`;
+
   return props.lessons
     .filter((lesson) => lesson.startAt.startsWith(dateKey))
     .sort((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime());
@@ -116,6 +124,14 @@ const calendarDays = computed(() => {
 
   const days: { date: Date; isCurrentMonth: boolean; dateKey: string }[] = [];
 
+  // 날짜를 YYYY-MM-DD 형식으로 변환하는 헬퍼 함수
+  const formatDateKey = (d: Date) => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  };
+
   // 이전 달의 날짜들
   const startDayOfWeek = firstDay.getDay();
   for (let i = startDayOfWeek - 1; i >= 0; i--) {
@@ -123,7 +139,7 @@ const calendarDays = computed(() => {
     days.push({
       date,
       isCurrentMonth: false,
-      dateKey: date.toISOString().split('T')[0],
+      dateKey: formatDateKey(date),
     });
   }
 
@@ -133,7 +149,7 @@ const calendarDays = computed(() => {
     days.push({
       date,
       isCurrentMonth: true,
-      dateKey: date.toISOString().split('T')[0],
+      dateKey: formatDateKey(date),
     });
   }
 
@@ -144,7 +160,7 @@ const calendarDays = computed(() => {
     days.push({
       date,
       isCurrentMonth: false,
-      dateKey: date.toISOString().split('T')[0],
+      dateKey: formatDateKey(date),
     });
   }
 
