@@ -132,13 +132,12 @@ const getAttendanceStatusBadgeClass = (status: AttendanceStatus) => {
 };
 
 // 출석 체크 핸들러
-const handleAttendanceCheck = async (attendanceId: number, userId: number | undefined, status: AttendanceStatus) => {
+const handleAttendanceCheck = async (userId: number | undefined, status: AttendanceStatus) => {
   if (!selectedLesson.value) return;
-
-  const targetUserId = userId || attendanceId;
+  if (userId === undefined) return;
 
   try {
-    await updateAttendance(selectedLesson.value.id, targetUserId, status);
+    await updateAttendance(selectedLesson.value.id, userId, status);
   } catch (error) {
     console.error('Failed to update attendance:', error);
     alert('출석 체크 중 오류가 발생했습니다.');
@@ -604,31 +603,15 @@ const resetFilters = () => {
                   <div class="flex items-center gap-2">
                     <span class="text-sm font-medium text-gray-700">총 {{ attendances.length }}명</span>
                     <span class="text-xs text-gray-400">|</span>
-                    <span class="text-sm text-green-600">
-                      출석 {{ attendances.filter(a => a.attendanceStatus === 'ATTENDED').length }}
-                    </span>
-                    <span class="text-sm text-red-600">
-                      결석 {{ attendances.filter(a => a.attendanceStatus === 'ABSENT').length }}
-                    </span>
-                    <span class="text-sm text-yellow-600">
-                      대기 {{ attendances.filter(a => a.attendanceStatus === 'PENDING').length }}
-                    </span>
+                    <span class="text-sm text-green-600"> 출석 {{ attendances.filter((a) => a.attendanceStatus === 'ATTENDED').length }} </span>
+                    <span class="text-sm text-red-600"> 결석 {{ attendances.filter((a) => a.attendanceStatus === 'ABSENT').length }} </span>
+                    <span class="text-sm text-yellow-600"> 대기 {{ attendances.filter((a) => a.attendanceStatus === 'PENDING').length }} </span>
                   </div>
                 </div>
                 <div class="flex items-center justify-between">
-                  <span v-if="attendancesLastUpdated" class="text-xs text-gray-500">
-                    {{ attendancesLastUpdated }} 기준
-                  </span>
-                  <button
-                    class="btn btn-outline text-xs py-1 px-3"
-                    :disabled="isFetchingAttendances"
-                    @click="handleRefreshAttendances"
-                  >
-                    <IconBase
-                      name="refresh"
-                      class="w-3 h-3 mr-1"
-                      :class="{ 'animate-spin': isFetchingAttendances }"
-                    />
+                  <span v-if="attendancesLastUpdated" class="text-xs text-gray-500"> {{ attendancesLastUpdated }} 기준 </span>
+                  <button class="btn btn-outline text-xs py-1 px-3" :disabled="isFetchingAttendances" @click="handleRefreshAttendances">
+                    <IconBase name="refresh" class="w-3 h-3 mr-1" :class="{ 'animate-spin': isFetchingAttendances }" />
                     {{ isFetchingAttendances ? '새로고침 중...' : '새로고침' }}
                   </button>
                 </div>
@@ -642,11 +625,7 @@ const resetFilters = () => {
 
               <!-- 출석 목록 -->
               <div v-else-if="attendances.length > 0" class="divide-y divide-gray-100">
-                <div
-                  v-for="attendance in attendances"
-                  :key="attendance.id"
-                  class="p-4 hover:bg-gray-50 transition-colors"
-                >
+                <div v-for="attendance in attendances" :key="attendance.id" class="p-4 hover:bg-gray-50 transition-colors">
                   <div class="flex items-start justify-between gap-3 mb-3">
                     <div class="flex items-center gap-3 flex-1 min-w-0">
                       <div class="w-10 h-10 bg-primary-100 rounded-full flex items-center justify-center flex-shrink-0">
@@ -656,9 +635,7 @@ const resetFilters = () => {
                       </div>
                       <div class="flex-1 min-w-0">
                         <p class="font-medium text-gray-900 truncate">{{ attendance.userName }}</p>
-                        <p v-if="attendance.checkedAt" class="text-xs text-gray-500 mt-0.5">
-                          {{ formatTime(attendance.checkedAt) }} 체크
-                        </p>
+                        <p v-if="attendance.checkedAt" class="text-xs text-gray-500 mt-0.5">{{ formatTime(attendance.checkedAt) }} 체크</p>
                       </div>
                     </div>
                     <span class="badge flex-shrink-0" :class="getAttendanceStatusBadgeClass(attendance.attendanceStatus)">
@@ -672,7 +649,7 @@ const resetFilters = () => {
                       v-if="attendance.attendanceStatus !== 'ATTENDED'"
                       class="btn btn-outline text-sm py-2 flex-1 flex flex-col items-center gap-1 text-green-600 border-green-300 hover:bg-green-50"
                       :disabled="isUpdating"
-                      @click="handleAttendanceCheck(attendance.id, attendance.userId, 'ATTENDED')"
+                      @click="handleAttendanceCheck(attendance.userId, 'ATTENDED')"
                     >
                       <IconBase name="check" class="w-4 h-4" />
                       <span class="text-xs">출석</span>
@@ -681,7 +658,7 @@ const resetFilters = () => {
                       v-if="attendance.attendanceStatus !== 'ABSENT'"
                       class="btn btn-outline text-sm py-2 flex-1 flex flex-col items-center gap-1 text-red-600 border-red-300 hover:bg-red-50"
                       :disabled="isUpdating"
-                      @click="handleAttendanceCheck(attendance.id, attendance.userId, 'ABSENT')"
+                      @click="handleAttendanceCheck(attendance.userId, 'ABSENT')"
                     >
                       <IconBase name="x" class="w-4 h-4" />
                       <span class="text-xs">결석</span>
@@ -690,7 +667,7 @@ const resetFilters = () => {
                       v-if="attendance.attendanceStatus !== 'PENDING'"
                       class="btn btn-outline text-sm py-2 flex-1 flex flex-col items-center gap-1"
                       :disabled="isUpdating"
-                      @click="handleAttendanceCheck(attendance.id, attendance.userId, 'PENDING')"
+                      @click="handleAttendanceCheck(attendance.userId, 'PENDING')"
                     >
                       <IconBase name="clock" class="w-4 h-4" />
                       <span class="text-xs">대기</span>
