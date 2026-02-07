@@ -142,7 +142,7 @@ export function useBranches() {
 
   // 팀 생성 mutation
   const createTeamMutation = useMutation({
-    mutationFn: async (teamData: { name: string; branchId: number }) => {
+    mutationFn: async (teamData: { name: string; branchId: number; defaultStartAt?: string; defaultEndAt?: string; defaultDOW?: number }) => {
       const { data } = await api.post<Team>('/api/manager/teams', teamData);
       return data;
     },
@@ -151,7 +151,13 @@ export function useBranches() {
     },
   });
 
-  const createTeam = async (teamData: { name: string; branchId: number }): Promise<Team> => {
+  const createTeam = async (teamData: {
+    name: string;
+    branchId: number;
+    defaultStartAt?: string;
+    defaultEndAt?: string;
+    defaultDOW?: number;
+  }): Promise<Team> => {
     try {
       return await createTeamMutation.mutateAsync(teamData);
     } catch (error) {
@@ -162,7 +168,19 @@ export function useBranches() {
 
   // 팀 수정 mutation
   const updateTeamMutation = useMutation({
-    mutationFn: async ({ teamId, teamData }: { teamId: number; teamData: Partial<{ name: string; branchId: number }> }) => {
+    mutationFn: async ({
+      teamId,
+      teamData,
+    }: {
+      teamId: number;
+      teamData: Partial<{
+        name: string;
+        branchId: number;
+        defaultStartAt?: string;
+        defaultEndAt?: string;
+        defaultDOW?: number;
+      }>;
+    }) => {
       const { data } = await api.patch<Team>(`/api/manager/teams/${teamId}`, teamData);
       return data;
     },
@@ -171,7 +189,16 @@ export function useBranches() {
     },
   });
 
-  const updateTeam = async (teamId: number, teamData: Partial<{ name: string; branchId: number }>): Promise<Team> => {
+  const updateTeam = async (
+    teamId: number,
+    teamData: Partial<{
+      name: string;
+      branchId: number;
+      defaultStartAt?: string;
+      defaultEndAt?: string;
+      defaultDOW?: number;
+    }>,
+  ): Promise<Team> => {
     try {
       return await updateTeamMutation.mutateAsync({ teamId, teamData });
     } catch (error) {

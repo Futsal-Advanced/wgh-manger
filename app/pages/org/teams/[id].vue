@@ -5,7 +5,7 @@ const route = useRoute();
 const teamId = Number(route.params.id);
 
 const { isAdmin } = useAuth();
-const { branches, loadBranches, getTeamCoaches, teams, loadTeams, getBranchName } = useBranches();
+const { branches, loadBranches, getTeamCoaches, teams, loadTeams, getBranchName, updateTeam } = useBranches();
 const { staffList, coachStaff, loadStaff, assignCoachToTeam } = useStaff();
 const { members, loadMembers, createMember, assignMemberToTeam } = useMembers();
 
@@ -18,6 +18,17 @@ const isLoading = ref(true);
 const showAssignCoachModal = ref(false);
 const selectedCoachId = ref<number | null>(null);
 const isAssigning = ref(false);
+
+// 팀 수정 모달
+const showEditTeamModal = ref(false);
+const isSavingTeam = ref(false);
+const teamForm = ref({
+  name: '',
+  branchId: 0,
+  defaultStartAt: '',
+  defaultEndAt: '',
+  defaultDOW: 1,
+});
 
 // 회원 추가 모달
 const showAddMemberModal = ref(false);
@@ -150,6 +161,44 @@ const getPositionText = (position?: string) => {
   return positionMap[position] || position;
 };
 
+// 팀 수정 모달 열기
+const openEditTeamModal = () => {
+  if (!team.value) return;
+
+  teamForm.value = {
+    name: team.value.name,
+    branchId: team.value.branchId,
+    defaultStartAt: team.value.defaultStartAt || '',
+    defaultEndAt: team.value.defaultEndAt || '',
+    defaultDOW: team.value.defaultDOW || 1,
+  };
+  showEditTeamModal.value = true;
+};
+
+// 팀 정보 저장
+const handleSaveTeam = async () => {
+  if (!team.value || isSavingTeam.value) return;
+
+  try {
+    isSavingTeam.value = true;
+    await updateTeam(team.value.id, teamForm.value);
+
+    // 팀 목록 새로고침
+    await loadTeams();
+
+    // 로컬 팀 정보 업데이트
+    team.value = teams.value.find((t) => t.id === teamId) || null;
+
+    showEditTeamModal.value = false;
+    alert('팀 정보가 수정되었습니다.');
+  } catch (error) {
+    console.error('Failed to update team:', error);
+    alert('팀 정보 수정 중 오류가 발생했습니다.');
+  } finally {
+    isSavingTeam.value = false;
+  }
+};
+
 // 포지션 라벨
 const positionLabels: Record<Position, string> = {
   FIXO: '픽소',
@@ -269,7 +318,7 @@ const handleCreateAndAssignMember = async () => {
               <p class="text-sm text-gray-400 mt-1">생성일: {{ formatDate(team.createdAt) }}</p>
             </div>
           </div>
-          <button class="btn btn-outline">팀 정보 수정</button>
+          <button class="btn btn-outline" @click="openEditTeamModal">팀 정보 수정</button>
         </div>
 
         <!-- 통계 -->
@@ -571,6 +620,90 @@ const handleCreateAndAssignMember = async () => {
             </button>
             <button class="btn btn-outline flex-1" :disabled="isSavingMember" @click="showAddMemberModal = false">취소</button>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 팀 정보 수정 모달 -->
+    <div
+      v-if="showEditTeamModal"
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
+      @click.self="showEditTeamModal = false"
+    >
+      <div class="card p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
+        <h3 class="text-lg font-semibold text-gray-900 mb-4">팀 정보 수정</h3>
+        <div class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1"> 팀명 <span class="text-red-500">*</span> </label>
+            <input
+              v-model="teamForm.name"
+              type="text"
+              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              placeholder="A팀"
+            />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1"> 소속 지점 </label>
+            <input
+              :value="getBranchName(teamForm.branchId)"
+              type="text"
+              class="w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-50"
+              disabled
+            />
+            <p class="text-xs text-gray-500 mt-1">지점은 변경할 수 없습니다.</p>
+          </div>
+
+          <!-- 기본 수업 정보 -->
+          <div class="pt-4 border-t border-gray-200">
+            <h4 class="text-sm font-medium text-gray-700 mb-3">기본 수업 설정</h4>
+
+            <div class="space-y-3">
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1"> 기본 요일 </label>
+                <select
+                  v-model.number="teamForm.defaultDOW"
+                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                >
+                  <option :value="1">월요일</option>
+                  <option :value="2">화요일</option>
+                  <option :value="3">수요일</option>
+                  <option :value="4">목요일</option>
+                  <option :value="5">금요일</option>
+                  <option :value="6">토요일</option>
+                  <option :value="0">일요일</option>
+                </select>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 mb-1"> 시작 시간 </label>
+                  <input
+                    v-model="teamForm.defaultStartAt"
+                    type="time"
+                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                  />
+                </div>
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 mb-1"> 종료 시간 </label>
+                  <input
+                    v-model="teamForm.defaultEndAt"
+                    type="time"
+                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                  />
+                </div>
+              </div>
+
+              <div class="text-xs text-gray-500 bg-gray-50 p-2 rounded">
+                💡 기본 수업 정보는 새 수업 생성 시 자동으로 적용됩니다.
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="flex gap-2 mt-6">
+          <button class="btn btn-primary flex-1" :disabled="!teamForm.name || isSavingTeam" @click="handleSaveTeam">
+            {{ isSavingTeam ? '저장 중...' : '저장' }}
+          </button>
+          <button class="btn btn-outline flex-1" :disabled="isSavingTeam" @click="showEditTeamModal = false">취소</button>
         </div>
       </div>
     </div>

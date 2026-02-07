@@ -39,7 +39,13 @@ const branchForm = ref({
   latitude: undefined as number | undefined,
   longitude: undefined as number | undefined,
 });
-const teamForm = ref({ name: '', branchId: 0 });
+const teamForm = ref({
+  name: '',
+  branchId: 0,
+  defaultStartAt: '',
+  defaultEndAt: '',
+  defaultDOW: 1,
+});
 
 // 지점 생성/수정 모달 열기
 const openBranchModal = (branch?: Branch) => {
@@ -67,10 +73,22 @@ const openBranchModal = (branch?: Branch) => {
 const openTeamModal = (branchId: number, team?: Team) => {
   if (team) {
     editingTeam.value = { team, branchId };
-    teamForm.value = { name: team.name, branchId: team.branchId || branchId };
+    teamForm.value = {
+      name: team.name,
+      branchId: team.branchId || branchId,
+      defaultStartAt: team.defaultStartAt || '',
+      defaultEndAt: team.defaultEndAt || '',
+      defaultDOW: team.defaultDOW || 1,
+    };
   } else {
     editingTeam.value = { team: null, branchId };
-    teamForm.value = { name: '', branchId };
+    teamForm.value = {
+      name: '',
+      branchId,
+      defaultStartAt: '',
+      defaultEndAt: '',
+      defaultDOW: 1,
+    };
   }
   showTeamModal.value = true;
 };
@@ -268,12 +286,7 @@ const formatDate = (dateStr: string) => {
           </div>
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-1"> 주소 </label>
-            <AddressInput
-              v-model="branchForm.address"
-              placeholder="주소를 검색하세요"
-              :disabled="isSaving"
-              @select="handleAddressSelect"
-            />
+            <AddressInput v-model="branchForm.address" placeholder="주소를 검색하세요" :disabled="isSaving" @select="handleAddressSelect" />
           </div>
         </div>
         <div class="flex gap-2 mt-6">
@@ -287,7 +300,7 @@ const formatDate = (dateStr: string) => {
 
     <!-- 팀 생성/수정 모달 -->
     <div v-if="showTeamModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" @click.self="showTeamModal = false">
-      <div class="card p-6 w-full max-w-md">
+      <div class="card p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
         <h3 class="text-lg font-semibold text-gray-900 mb-4">
           {{ editingTeam.team ? '팀 수정' : '팀 추가' }}
         </h3>
@@ -312,6 +325,51 @@ const formatDate = (dateStr: string) => {
                 {{ branch.name }}
               </option>
             </select>
+          </div>
+
+          <!-- 기본 수업 정보 -->
+          <div class="pt-4 border-t border-gray-200">
+            <h4 class="text-sm font-medium text-gray-700 mb-3">기본 수업 설정</h4>
+
+            <div class="space-y-3">
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1"> 기본 요일 </label>
+                <select
+                  v-model="teamForm.defaultDOW"
+                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                >
+                  <option value="">선택 안 함</option>
+                  <option value="1">월요일</option>
+                  <option value="2">화요일</option>
+                  <option value="3">수요일</option>
+                  <option value="4">목요일</option>
+                  <option value="5">금요일</option>
+                  <option value="6">토요일</option>
+                  <option value="0">일요일</option>
+                </select>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 mb-1"> 시작 시간 </label>
+                  <input
+                    v-model="teamForm.defaultStartAt"
+                    type="time"
+                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                  />
+                </div>
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 mb-1"> 종료 시간 </label>
+                  <input
+                    v-model="teamForm.defaultEndAt"
+                    type="time"
+                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                  />
+                </div>
+              </div>
+
+              <div class="text-xs text-gray-500 bg-gray-50 p-2 rounded">💡 기본 수업 정보는 새 수업 생성 시 자동으로 적용됩니다.</div>
+            </div>
           </div>
         </div>
         <div class="flex gap-2 mt-6">

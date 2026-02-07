@@ -100,6 +100,9 @@ export interface Team {
   branchName?: string;
   teamName?: string;
   memberCount?: number;
+  defaultStartAt?: string; // 기본 수업 시작 시간 (HH:mm 형식)
+  defaultEndAt?: string; // 기본 수업 종료 시간 (HH:mm 형식)
+  defaultDOW?: number; // 기본 수업 요일
   createdAt: string;
   updatedAt?: string;
 }
