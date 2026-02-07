@@ -1,31 +1,26 @@
 <script setup lang="ts">
-import type { Branch, User } from '~/types'
+import type { Branch, User } from '~/types';
 
 const props = defineProps<{
-  user: User | null
-  branches: Branch[]
-  selectedBranchId: string | null
-}>()
+  user: User | null;
+  branches: Branch[];
+  selectedBranchId: string | null;
+}>();
 
 const emit = defineEmits<{
-  toggleSidebar: []
-  toggleMobileSidebar: []
-  selectBranch: [branchId: string | null]
-}>()
+  toggleSidebar: [];
+  toggleMobileSidebar: [];
+  selectBranch: [branchId: string | null];
+}>();
 
-const { logout } = useAuth()
+const { logout } = useAuth();
 
-const isUserMenuOpen = ref(false)
-
-const selectedBranchName = computed(() => {
-  if (!props.selectedBranchId) return '전체 지점'
-  return props.branches.find(b => b.id === props.selectedBranchId)?.name ?? '전체 지점'
-})
+const isUserMenuOpen = ref(false);
 
 const handleLogout = async () => {
-  isUserMenuOpen.value = false
-  await logout()
-}
+  isUserMenuOpen.value = false;
+  await logout();
+};
 </script>
 
 <template>
@@ -33,38 +28,14 @@ const handleLogout = async () => {
     <!-- Left -->
     <div class="flex items-center gap-4">
       <!-- Mobile Menu Button -->
-      <button
-        class="lg:hidden p-2 -ml-2 text-gray-600 hover:text-gray-900"
-        @click="emit('toggleMobileSidebar')"
-      >
+      <button class="lg:hidden p-2 -ml-2 text-gray-600 hover:text-gray-900" @click="emit('toggleMobileSidebar')">
         <IconBase name="menu" class="w-6 h-6" />
       </button>
 
       <!-- Desktop Toggle -->
-      <button
-        class="hidden lg:block p-2 -ml-2 text-gray-600 hover:text-gray-900"
-        @click="emit('toggleSidebar')"
-      >
+      <button class="hidden lg:block p-2 -ml-2 text-gray-600 hover:text-gray-900" @click="emit('toggleSidebar')">
         <IconBase name="menu" class="w-5 h-5" />
       </button>
-
-      <!-- Branch Selector -->
-      <div class="relative">
-        <select
-          :value="selectedBranchId ?? ''"
-          class="appearance-none bg-gray-100 border-0 rounded-lg px-4 py-2 pr-8 text-sm font-medium text-gray-700 focus:ring-2 focus:ring-primary-500"
-          @change="emit('selectBranch', ($event.target as HTMLSelectElement).value || null)"
-        >
-          <option value="">전체 지점</option>
-          <option v-for="branch in branches" :key="branch.id" :value="branch.id">
-            {{ branch.name }}
-          </option>
-        </select>
-        <IconBase
-          name="chevron-down"
-          class="w-4 h-4 absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none"
-        />
-      </div>
     </div>
 
     <!-- Right -->
@@ -77,10 +48,7 @@ const handleLogout = async () => {
 
       <!-- User Menu -->
       <div class="relative">
-        <button
-          class="flex items-center gap-2 p-1.5 rounded-lg hover:bg-gray-100"
-          @click="isUserMenuOpen = !isUserMenuOpen"
-        >
+        <button class="flex items-center gap-2 p-1.5 rounded-lg hover:bg-gray-100" @click="isUserMenuOpen = !isUserMenuOpen">
           <div class="w-8 h-8 bg-primary-100 rounded-full flex items-center justify-center">
             <span class="text-primary-700 font-medium text-sm">
               <ClientOnly fallback="U">
@@ -105,10 +73,7 @@ const handleLogout = async () => {
           leave-from-class="transform opacity-100 scale-100"
           leave-to-class="transform opacity-0 scale-95"
         >
-          <div
-            v-if="isUserMenuOpen"
-            class="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg border border-gray-200 py-1 z-50"
-          >
+          <div v-if="isUserMenuOpen" class="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg border border-gray-200 py-1 z-50">
             <div class="px-4 py-2 border-b border-gray-100">
               <p class="text-sm font-medium text-gray-900">
                 <ClientOnly fallback="User">
@@ -121,10 +86,7 @@ const handleLogout = async () => {
                 </ClientOnly>
               </p>
             </div>
-            <button
-              class="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2"
-              @click="handleLogout"
-            >
+            <button class="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2" @click="handleLogout">
               <IconBase name="log-out" class="w-4 h-4" />
               로그아웃
             </button>
