@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import type { Lesson, LessonType, LessonStatus, LessonCreateRequest } from '~/types';
+import type { Lesson, LessonType, LessonStatus, LessonCreateRequest, AttendanceStatus } from '~/types';
 
 const { isStaff } = useAuth();
 const { lessons, loadLessons, createLesson, updateLesson, deleteLesson, isLoading } = useLessons();
 const { teams, loadTeams, getBranchName } = useBranches();
+const { useAttendancesQuery, updateAttendance, isUpdating } = useAttendances();
 
 // 뷰 모드
 const viewMode = ref<'table' | 'calendar'>('calendar');
@@ -25,6 +26,7 @@ const selectedLesson = ref<Lesson | null>(null);
 
 // 드로어 상태
 const isDrawerOpen = ref(false);
+const drawerTab = ref<'info' | 'attendance'>('info'); // 드로어 탭
 
 // 폼 데이터
 const lessonForm = ref<LessonCreateRequest>({
@@ -91,6 +93,7 @@ const handleMonthChange = async (year: number, month: number) => {
 // 수업 클릭 핸들러
 const handleLessonClick = (lesson: Lesson) => {
   selectedLesson.value = lesson;
+  drawerTab.value = 'info'; // 기본은 정보 탭
   isDrawerOpen.value = true;
 };
 
@@ -98,6 +101,53 @@ const handleLessonClick = (lesson: Lesson) => {
 const closeDrawer = () => {
   isDrawerOpen.value = false;
   selectedLesson.value = null;
+  drawerTab.value = 'info';
+};
+
+// 출석 관리 (Vue Query)
+const selectedLessonId = computed(() => selectedLesson.value?.id || 0);
+const {
+  attendances,
+  isLoading: isLoadingAttendances,
+  isFetching: isFetchingAttendances,
+  refetch: refetchAttendances,
+  formattedLastUpdated: attendancesLastUpdated,
+} = useAttendancesQuery(selectedLessonId);
+
+// 출석 상태 라벨
+const attendanceStatusLabels: Record<AttendanceStatus, string> = {
+  PENDING: '대기',
+  ATTENDED: '출석',
+  ABSENT: '결석',
+};
+
+// 출석 상태 배지 클래스
+const getAttendanceStatusBadgeClass = (status: AttendanceStatus) => {
+  const classMap: Record<AttendanceStatus, string> = {
+    PENDING: 'badge-yellow',
+    ATTENDED: 'badge-green',
+    ABSENT: 'badge-red',
+  };
+  return classMap[status] || 'badge-gray';
+};
+
+// 출석 체크 핸들러
+const handleAttendanceCheck = async (attendanceId: number, userId: number | undefined, status: AttendanceStatus) => {
+  if (!selectedLesson.value) return;
+
+  const targetUserId = userId || attendanceId;
+
+  try {
+    await updateAttendance(selectedLesson.value.id, targetUserId, status);
+  } catch (error) {
+    console.error('Failed to update attendance:', error);
+    alert('출석 체크 중 오류가 발생했습니다.');
+  }
+};
+
+// 출석 새로고침
+const handleRefreshAttendances = async () => {
+  await refetchAttendances();
 };
 
 // 수업 생성 모달 열기
@@ -437,7 +487,7 @@ const resetFilters = () => {
       </div>
     </div>
 
-    <!-- 수업 상세 드로어 -->
+    <!-- 수업 상세 드로어 (모바일 최적화) -->
     <Teleport to="body">
       <Transition
         enter-active-class="transition ease-out duration-300"
@@ -447,69 +497,212 @@ const resetFilters = () => {
         leave-from-class="translate-x-0"
         leave-to-class="translate-x-full"
       >
-        <div v-if="isDrawerOpen && selectedLesson" class="fixed inset-y-0 right-0 w-full sm:w-96 bg-white shadow-xl z-50 flex flex-col">
+        <div v-if="isDrawerOpen && selectedLesson" class="fixed inset-y-0 right-0 w-full md:w-[640px] bg-white shadow-xl z-50 flex flex-col">
           <!-- 드로어 헤더 -->
-          <div class="p-4 border-b border-gray-200 flex items-center justify-between">
-            <h2 class="text-lg font-semibold text-gray-900">수업 상세</h2>
-            <button class="p-2 hover:bg-gray-100 rounded-lg" @click="closeDrawer">
-              <IconBase name="x" class="w-5 h-5" />
-            </button>
+          <div class="p-4 border-b border-gray-200">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-lg font-semibold text-gray-900">{{ selectedLesson.title }}</h2>
+              <button class="p-2 hover:bg-gray-100 rounded-lg -mr-2" @click="closeDrawer">
+                <IconBase name="x" class="w-5 h-5" />
+              </button>
+            </div>
+
+            <!-- 탭 -->
+            <div class="flex gap-2">
+              <button
+                class="flex-1 py-2 px-4 text-sm font-medium rounded-lg transition-colors"
+                :class="drawerTab === 'info' ? 'bg-primary-100 text-primary-700' : 'text-gray-600 hover:bg-gray-100'"
+                @click="drawerTab = 'info'"
+              >
+                <div class="flex items-center justify-center gap-2">
+                  <IconBase name="info" class="w-4 h-4" />
+                  <span>수업 정보</span>
+                </div>
+              </button>
+              <button
+                class="flex-1 py-2 px-4 text-sm font-medium rounded-lg transition-colors"
+                :class="drawerTab === 'attendance' ? 'bg-primary-100 text-primary-700' : 'text-gray-600 hover:bg-gray-100'"
+                @click="drawerTab = 'attendance'"
+              >
+                <div class="flex items-center justify-center gap-2">
+                  <IconBase name="user-check" class="w-4 h-4" />
+                  <span>출석 관리</span>
+                  <span v-if="attendances.length > 0" class="text-xs bg-white px-1.5 py-0.5 rounded">
+                    {{ attendances.length }}
+                  </span>
+                </div>
+              </button>
+            </div>
           </div>
 
           <!-- 컨텐츠 -->
-          <div class="flex-1 overflow-y-auto p-4">
-            <div class="space-y-4">
-              <div>
-                <h3 class="text-xl font-bold text-gray-900">
-                  {{ selectedLesson.title }}
-                </h3>
-                <span class="badge mt-2" :class="getTypeClass(selectedLesson.type)">
-                  {{ lessonTypeLabels[selectedLesson.type] }}
-                </span>
+          <div class="flex-1 overflow-y-auto">
+            <!-- 수업 정보 탭 -->
+            <div v-if="drawerTab === 'info'" class="p-4">
+              <div class="space-y-4">
+                <div>
+                  <span class="badge" :class="getTypeClass(selectedLesson.type)">
+                    {{ lessonTypeLabels[selectedLesson.type] }}
+                  </span>
+                  <span
+                    class="badge ml-2"
+                    :class="{
+                      'badge-green': selectedLesson.status === 'OPEN',
+                      'badge-gray': selectedLesson.status === 'CLOSED',
+                      'badge-red': selectedLesson.status === 'CANCELLED',
+                    }"
+                  >
+                    {{ lessonStatusLabels[selectedLesson.status] }}
+                  </span>
+                </div>
+
+                <div class="space-y-3">
+                  <div class="flex items-start gap-3">
+                    <IconBase name="clock" class="w-5 h-5 text-gray-400 shrink-0 mt-0.5" />
+                    <div>
+                      <p class="font-medium text-gray-900">
+                        {{ formatDate(selectedLesson.startAt) }}
+                      </p>
+                      <p class="text-sm text-gray-500">{{ formatTime(selectedLesson.startAt) }} - {{ formatTime(selectedLesson.endAt) }}</p>
+                    </div>
+                  </div>
+
+                  <div v-if="selectedLesson.teamName" class="flex items-start gap-3">
+                    <IconBase name="users" class="w-5 h-5 text-gray-400 shrink-0 mt-0.5" />
+                    <div>
+                      <p class="font-medium text-gray-900">{{ selectedLesson.teamName }}</p>
+                    </div>
+                  </div>
+
+                  <div class="flex items-start gap-3">
+                    <IconBase name="user-check" class="w-5 h-5 text-gray-400 shrink-0 mt-0.5" />
+                    <div>
+                      <p class="font-medium text-gray-900">{{ selectedLesson.enrolledCount }} / {{ selectedLesson.capacity }}명</p>
+                      <p v-if="selectedLesson.enrolledCount >= selectedLesson.capacity" class="text-sm text-yellow-600">정원 초과</p>
+                      <p v-else class="text-sm text-gray-500">{{ selectedLesson.capacity - selectedLesson.enrolledCount }}명 여유</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="pt-4 border-t border-gray-200 flex gap-2">
+                  <button class="btn btn-outline flex-1" @click="openEditModal">
+                    <IconBase name="edit" class="w-4 h-4 mr-1" />
+                    수정
+                  </button>
+                  <button class="btn btn-outline text-red-600 border-red-300 hover:bg-red-50" @click="handleDeleteLesson()">
+                    <IconBase name="trash" class="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 출석 관리 탭 -->
+            <div v-else-if="drawerTab === 'attendance'">
+              <!-- 출석 통계 및 새로고침 -->
+              <div class="p-4 bg-gray-50 border-b border-gray-200">
+                <div class="flex items-center justify-between mb-3">
+                  <div class="flex items-center gap-2">
+                    <span class="text-sm font-medium text-gray-700">총 {{ attendances.length }}명</span>
+                    <span class="text-xs text-gray-400">|</span>
+                    <span class="text-sm text-green-600">
+                      출석 {{ attendances.filter(a => a.attendanceStatus === 'ATTENDED').length }}
+                    </span>
+                    <span class="text-sm text-red-600">
+                      결석 {{ attendances.filter(a => a.attendanceStatus === 'ABSENT').length }}
+                    </span>
+                    <span class="text-sm text-yellow-600">
+                      대기 {{ attendances.filter(a => a.attendanceStatus === 'PENDING').length }}
+                    </span>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span v-if="attendancesLastUpdated" class="text-xs text-gray-500">
+                    {{ attendancesLastUpdated }} 기준
+                  </span>
+                  <button
+                    class="btn btn-outline text-xs py-1 px-3"
+                    :disabled="isFetchingAttendances"
+                    @click="handleRefreshAttendances"
+                  >
+                    <IconBase
+                      name="refresh"
+                      class="w-3 h-3 mr-1"
+                      :class="{ 'animate-spin': isFetchingAttendances }"
+                    />
+                    {{ isFetchingAttendances ? '새로고침 중...' : '새로고침' }}
+                  </button>
+                </div>
               </div>
 
-              <div class="space-y-3 text-sm">
-                <div class="flex items-start gap-3">
-                  <IconBase name="clock" class="w-5 h-5 text-gray-400 shrink-0" />
-                  <div>
-                    <p class="text-gray-900">
-                      {{ formatDate(selectedLesson.startAt) }}
-                    </p>
-                    <p class="text-gray-500">{{ formatTime(selectedLesson.startAt) }} - {{ formatTime(selectedLesson.endAt) }}</p>
+              <!-- 로딩 -->
+              <div v-if="isLoadingAttendances" class="p-8 text-center">
+                <div class="w-12 h-12 border-4 border-primary-200 border-t-primary-600 rounded-full animate-spin mx-auto"></div>
+                <p class="text-gray-500 mt-4 text-sm">출석 목록 로딩 중...</p>
+              </div>
+
+              <!-- 출석 목록 -->
+              <div v-else-if="attendances.length > 0" class="divide-y divide-gray-100">
+                <div
+                  v-for="attendance in attendances"
+                  :key="attendance.id"
+                  class="p-4 hover:bg-gray-50 transition-colors"
+                >
+                  <div class="flex items-start justify-between gap-3 mb-3">
+                    <div class="flex items-center gap-3 flex-1 min-w-0">
+                      <div class="w-10 h-10 bg-primary-100 rounded-full flex items-center justify-center flex-shrink-0">
+                        <span class="text-primary-700 font-medium">
+                          {{ attendance.userName.charAt(0) }}
+                        </span>
+                      </div>
+                      <div class="flex-1 min-w-0">
+                        <p class="font-medium text-gray-900 truncate">{{ attendance.userName }}</p>
+                        <p v-if="attendance.checkedAt" class="text-xs text-gray-500 mt-0.5">
+                          {{ formatTime(attendance.checkedAt) }} 체크
+                        </p>
+                      </div>
+                    </div>
+                    <span class="badge flex-shrink-0" :class="getAttendanceStatusBadgeClass(attendance.attendanceStatus)">
+                      {{ attendanceStatusLabels[attendance.attendanceStatus] }}
+                    </span>
                   </div>
-                </div>
 
-                <div v-if="selectedLesson.teamName" class="flex items-start gap-3">
-                  <IconBase name="users" class="w-5 h-5 text-gray-400 shrink-0" />
-                  <p class="text-gray-900">{{ selectedLesson.teamName }}</p>
-                </div>
-
-                <div class="flex items-start gap-3">
-                  <IconBase name="user-check" class="w-5 h-5 text-gray-400 shrink-0" />
-                  <div>
-                    <p class="text-gray-900">{{ selectedLesson.enrolledCount }} / {{ selectedLesson.capacity }}명</p>
-                    <p v-if="selectedLesson.enrolledCount >= selectedLesson.capacity" class="text-yellow-600">정원 초과</p>
-                  </div>
-                </div>
-
-                <div class="flex items-start gap-3">
-                  <IconBase name="info" class="w-5 h-5 text-gray-400 shrink-0" />
-                  <div>
-                    <p class="text-gray-900">
-                      상태: <span :class="getStatusClass(selectedLesson.status)">{{ lessonStatusLabels[selectedLesson.status] }}</span>
-                    </p>
+                  <!-- 출석 체크 버튼 (모바일 최적화) -->
+                  <div class="flex gap-2">
+                    <button
+                      v-if="attendance.attendanceStatus !== 'ATTENDED'"
+                      class="btn btn-outline text-sm py-2 flex-1 flex flex-col items-center gap-1 text-green-600 border-green-300 hover:bg-green-50"
+                      :disabled="isUpdating"
+                      @click="handleAttendanceCheck(attendance.id, attendance.userId, 'ATTENDED')"
+                    >
+                      <IconBase name="check" class="w-4 h-4" />
+                      <span class="text-xs">출석</span>
+                    </button>
+                    <button
+                      v-if="attendance.attendanceStatus !== 'ABSENT'"
+                      class="btn btn-outline text-sm py-2 flex-1 flex flex-col items-center gap-1 text-red-600 border-red-300 hover:bg-red-50"
+                      :disabled="isUpdating"
+                      @click="handleAttendanceCheck(attendance.id, attendance.userId, 'ABSENT')"
+                    >
+                      <IconBase name="x" class="w-4 h-4" />
+                      <span class="text-xs">결석</span>
+                    </button>
+                    <button
+                      v-if="attendance.attendanceStatus !== 'PENDING'"
+                      class="btn btn-outline text-sm py-2 flex-1 flex flex-col items-center gap-1"
+                      :disabled="isUpdating"
+                      @click="handleAttendanceCheck(attendance.id, attendance.userId, 'PENDING')"
+                    >
+                      <IconBase name="clock" class="w-4 h-4" />
+                      <span class="text-xs">대기</span>
+                    </button>
                   </div>
                 </div>
               </div>
 
-              <div class="pt-4 border-t border-gray-200 flex gap-2">
-                <button class="btn btn-primary flex-1" @click="openEditModal">
-                  <IconBase name="edit" class="w-4 h-4 mr-1" />
-                  수정
-                </button>
-                <button class="btn btn-danger" @click="handleDeleteLesson()">
-                  <IconBase name="trash" class="w-4 h-4" />
-                </button>
+              <!-- 출석자 없음 -->
+              <div v-else class="p-8 text-center text-gray-500">
+                <IconBase name="users" class="w-12 h-12 mx-auto text-gray-300 mb-2" />
+                <p class="text-sm">아직 신청한 회원이 없습니다</p>
               </div>
             </div>
           </div>
