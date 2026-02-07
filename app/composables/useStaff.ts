@@ -1,4 +1,5 @@
 import type { Staff, StaffStatus, StaffUpdateData, UserRole, PaginatedResponse, PageInfo } from '~/types';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query';
 
 interface StaffSearchParams {
   userId?: number;
@@ -16,6 +17,7 @@ const pageInfo = ref<PageInfo>({ page: 0, size: 20, hasNext: false });
 
 export function useStaff() {
   const { api } = useApi();
+  const queryClient = useQueryClient();
 
   // 스텝 목록 로드
   const loadStaff = async (params?: StaffSearchParams) => {
@@ -69,19 +71,27 @@ export function useStaff() {
     }
   };
 
-  // 스텝 팀 배정
-  const updateStaffTeams = async (staffId: number, teamIds: number[]): Promise<Staff> => {
+  // 팀에 코치 배정
+  const assignCoachToTeam = async (userId: number, teamId: number) => {
     try {
-      // TODO: 팀 배정 API 엔드포인트 확인 필요
-      const { data } = await api.patch<Staff>(`/api/v1/users/${staffId}/teams`, { teamIds });
-      // 로컬 목록 업데이트
-      const index = staffList.value.findIndex((s) => s.id === staffId);
-      if (index !== -1) {
-        staffList.value[index] = data;
-      }
+      const { data } = await api.post('/api/team/member/coach', { teamId }, { params: { userId } });
+      // 팀 목록 갱신
+      queryClient.invalidateQueries({ queryKey: ['teams'] });
       return data;
     } catch (error) {
-      console.error('Failed to update staff teams:', error);
+      console.error('Failed to assign coach to team:', error);
+      throw error;
+    }
+  };
+
+  // 팀에서 코치 제거
+  const removeCoachFromTeam = async (userId: number, teamId: number) => {
+    try {
+      await api.delete('/api/team/member/coach', { params: { userId, teamId } });
+      // 팀 목록 갱신
+      queryClient.invalidateQueries({ queryKey: ['teams'] });
+    } catch (error) {
+      console.error('Failed to remove coach from team:', error);
       throw error;
     }
   };
@@ -141,7 +151,8 @@ export function useStaff() {
     loadStaff,
     getStaffById,
     updateStaffRole,
-    updateStaffTeams,
+    assignCoachToTeam,
+    removeCoachFromTeam,
     activateStaff,
     deactivateStaff,
   };

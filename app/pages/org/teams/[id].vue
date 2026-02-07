@@ -5,8 +5,8 @@ const route = useRoute();
 const teamId = Number(route.params.id);
 
 const { isAdmin } = useAuth();
-const { branches, loadBranches, getTeamCoaches, assignCoachToTeam, teams, loadTeams, getBranchName } = useBranches();
-const { staffList, coachStaff, loadStaff } = useStaff();
+const { branches, loadBranches, getTeamCoaches, teams, loadTeams, getBranchName } = useBranches();
+const { staffList, coachStaff, loadStaff, assignCoachToTeam } = useStaff();
 
 const team = ref<Team | null>(null);
 const coaches = ref<any[]>([]);
@@ -69,7 +69,7 @@ const handleAssignCoach = async () => {
 
   try {
     isAssigning.value = true;
-    await assignCoachToTeam(selectedCoachId.value, teamId);
+    await assignCoachToTeam(selectedCoachId.value, [teamId]);
 
     // 코치 목록 새로고침
     coaches.value = await getTeamCoaches(teamId);
@@ -187,7 +187,6 @@ const getPositionText = (position?: string) => {
                     <p class="font-medium text-gray-900">{{ coach.userName }}</p>
                     <span class="badge badge-blue">{{ getRoleText(coach.role) }}</span>
                   </div>
-                  <p class="text-sm text-gray-500">{{ getPositionText(coach.position) }} · 등번호 {{ coach.uniformNumber || '-' }}</p>
                 </div>
               </div>
               <div class="text-right text-sm text-gray-500">

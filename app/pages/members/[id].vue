@@ -429,7 +429,7 @@ const formatDateTime = (dateStr: string) => {
             >
               <option :value="0">팀을 선택하세요</option>
               <option v-for="team in teams" :key="team.id" :value="team.id">
-                {{ team.branchId ? getBranchName(team.branchId) : '지점 미정' }} - {{ team.name }}
+                {{ team.id ? getBranchName(team.id) : '지점 미정' }} - {{ team.name }}
               </option>
             </select>
             <p class="text-xs text-gray-500 mt-1">팀에 배정되면 자동으로 승인 상태가 됩니다</p>

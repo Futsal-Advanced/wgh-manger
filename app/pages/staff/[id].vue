@@ -6,7 +6,7 @@ const router = useRouter();
 const staffId = Number(route.params.id);
 
 const { isAdmin } = useAuth();
-const { staffList, updateStaffRole, updateStaffTeams, activateStaff, deactivateStaff } = useStaff();
+const { staffList, updateStaffRole, assignCoachToTeam, removeCoachFromTeam, activateStaff, deactivateStaff } = useStaff();
 const { teams, loadTeams, getBranchName } = useBranches();
 
 const staffMember = ref<Staff | null>(null);
@@ -14,7 +14,8 @@ const isLoading = ref(true);
 const isSaving = ref(false);
 
 // 편집 모드
-const isEditMode = ref(false);
+const isEditRoleMode = ref(false);
+const isEditTeamMode = ref(false);
 const editForm = ref({
   role: '' as UserRole,
   teamIds: [] as number[],
@@ -42,7 +43,7 @@ onMounted(async () => {
 
     // 편집 폼 초기화
     editForm.value.role = staffMember.value.role;
-    editForm.value.teamIds = staffMember.value.teams?.map((t) => t.id) || [];
+    editForm.value.teamIds = staffMember.value.teamUsers?.map((t) => t.teamId) || [];
   } catch (error) {
     console.error('Failed to load staff:', error);
   } finally {
@@ -82,16 +83,26 @@ const getRoleBadgeClass = (role: UserRole) => {
   return classMap[role] || 'badge-gray';
 };
 
-// 편집 모드 토글
-const toggleEditMode = () => {
+// 역할 편집 모드 토글
+const toggleEditRoleMode = () => {
   if (!staffMember.value) return;
 
-  if (isEditMode.value) {
+  if (isEditRoleMode.value) {
     // 취소 시 폼 초기화
     editForm.value.role = staffMember.value.role;
-    editForm.value.teamIds = staffMember.value.teams?.map((t) => t.id) || [];
   }
-  isEditMode.value = !isEditMode.value;
+  isEditRoleMode.value = !isEditRoleMode.value;
+};
+
+// 팀 편집 모드 토글
+const toggleEditTeamMode = () => {
+  if (!staffMember.value) return;
+
+  if (isEditTeamMode.value) {
+    // 취소 시 폼 초기화
+    editForm.value.teamIds = staffMember.value.teamUsers?.map((t) => t.teamId) || [];
+  }
+  isEditTeamMode.value = !isEditTeamMode.value;
 };
 
 // 팀 선택 토글
@@ -104,8 +115,8 @@ const toggleTeam = (teamId: number) => {
   }
 };
 
-// 권한 저장
-const handleSave = async () => {
+// 역할 저장
+const handleSaveRole = async () => {
   if (!staffMember.value || isSaving.value) return;
 
   try {
@@ -117,24 +128,70 @@ const handleSave = async () => {
       staffMember.value = updated;
     }
 
-    // 팀 배정 변경
-    const currentTeamIds = staffMember.value.teams?.map((t) => t.id) || [];
-    const hasTeamChanges = JSON.stringify([...editForm.value.teamIds].sort()) !== JSON.stringify([...currentTeamIds].sort());
+    isEditRoleMode.value = false;
+    alert('역할이 저장되었습니다.');
+  } catch (error) {
+    alert('역할 저장 중 오류가 발생했습니다.');
+  } finally {
+    isSaving.value = false;
+  }
+};
 
-    if (hasTeamChanges) {
+// 팀 배정 저장
+const handleSaveTeams = async () => {
+  if (!staffMember.value || isSaving.value) return;
+
+  try {
+    isSaving.value = true;
+
+    // 현재 배정된 팀 ID 목록
+    const currentTeamIds = staffMember.value.teamUsers?.map((t) => t.teamId) || [];
+    const newTeamIds = editForm.value.teamIds;
+
+    // 추가할 팀 (새로 선택된 팀)
+    const teamsToAdd = newTeamIds.filter((id) => !currentTeamIds.includes(id));
+
+    // 제거할 팀 (체크 해제된 팀)
+    const teamsToRemove = currentTeamIds.filter((id) => !newTeamIds.includes(id));
+
+    // 변경사항 확인
+    if (teamsToAdd.length === 0 && teamsToRemove.length === 0) {
+      alert('변경된 내용이 없습니다.');
+      isEditTeamMode.value = false;
+      return;
+    }
+
+    // 팀 추가 (각 팀마다 개별 API 호출)
+    for (const teamId of teamsToAdd) {
       try {
-        const updated = await updateStaffTeams(staffId, editForm.value.teamIds);
-        staffMember.value = updated;
+        await assignCoachToTeam(staffId, teamId);
       } catch (error) {
-        console.error('팀 배정 실패:', error);
-        alert('Role은 저장되었으나 팀 배정 중 오류가 발생했습니다. (API 확인 필요)');
+        console.error(`Failed to assign team ${teamId}:`, error);
+        alert(`팀 배정 중 오류가 발생했습니다. (팀 ID: ${teamId})`);
+        return;
       }
     }
 
-    isEditMode.value = false;
-    alert('권한이 저장되었습니다.');
+    // 팀 제거 (각 팀마다 개별 API 호출)
+    for (const teamId of teamsToRemove) {
+      try {
+        await removeCoachFromTeam(staffId, teamId);
+      } catch (error) {
+        console.error(`Failed to remove team ${teamId}:`, error);
+        alert(`팀 제거 중 오류가 발생했습니다. (팀 ID: ${teamId})`);
+        return;
+      }
+    }
+
+    // 스태프 정보 새로고침
+    const updatedStaff = await useStaff().getStaffById(staffId);
+    staffMember.value = updatedStaff;
+
+    isEditTeamMode.value = false;
+    alert('팀 배정이 저장되었습니다.');
   } catch (error) {
-    alert('권한 저장 중 오류가 발생했습니다.');
+    console.error('팀 배정 저장 실패:', error);
+    alert('팀 배정 저장 중 오류가 발생했습니다.');
   } finally {
     isSaving.value = false;
   }
@@ -222,34 +279,41 @@ const handleToggleStatus = async () => {
         <div class="card p-6">
           <div class="flex items-center justify-between mb-4">
             <h2 class="font-semibold text-gray-900">팀 배정</h2>
-            <button v-if="!isEditMode" class="text-sm text-primary-600 hover:text-primary-700" @click="toggleEditMode">수정</button>
+            <button v-if="!isEditTeamMode" class="text-sm text-primary-600 hover:text-primary-700" @click="toggleEditTeamMode">수정</button>
           </div>
 
-          <div v-if="!isEditMode">
-            <div v-if="staffMember.teams && staffMember.teams.length > 0" class="flex flex-wrap gap-2">
-              <span v-for="team in staffMember.teams" :key="team.id" class="badge badge-blue">
-                {{ getBranchName(team.branchId || 0) }} - {{ team.name }}
-              </span>
+          <div v-if="!isEditTeamMode">
+            <div v-if="staffMember.teamUsers && staffMember.teamUsers.length > 0" class="flex flex-wrap gap-2">
+              <span v-for="team in staffMember.teamUsers" :key="team.id" class="badge badge-blue"> {{ team.branchName }} - {{ team.teamName }} </span>
             </div>
             <p v-else class="text-gray-500">팀 미배정</p>
           </div>
 
-          <div v-else class="space-y-2">
-            <label
-              v-for="team in teams"
-              :key="team.id"
-              class="flex items-center p-3 rounded-lg border cursor-pointer hover:bg-gray-50 transition-colors"
-              :class="editForm.teamIds.includes(team.id) ? 'border-primary-600 bg-primary-50' : 'border-gray-200'"
-            >
-              <input
-                type="checkbox"
-                :checked="editForm.teamIds.includes(team.id)"
-                @change="toggleTeam(team.id)"
-                class="w-4 h-4 text-primary-600 focus:ring-primary-500 rounded"
-              />
-              <span class="ml-3 font-medium text-gray-900">{{ getBranchName(team.branchId || 0) }} - {{ team.name }}</span>
-              <span class="ml-auto text-sm text-gray-500">{{ team.memberCount }}명</span>
-            </label>
+          <div v-else>
+            <div class="space-y-2 mb-4">
+              <label
+                v-for="team in teams"
+                :key="team.id"
+                class="flex items-center p-3 rounded-lg border cursor-pointer hover:bg-gray-50 transition-colors"
+                :class="editForm.teamIds.includes(team.id) ? 'border-primary-600 bg-primary-50' : 'border-gray-200'"
+              >
+                <input
+                  type="checkbox"
+                  :checked="editForm.teamIds.includes(team.id)"
+                  @change="toggleTeam(team.id)"
+                  class="w-4 h-4 text-primary-600 focus:ring-primary-500 rounded"
+                />
+                <span class="ml-3 font-medium text-gray-900">{{ getBranchName(team.branchId) }} - {{ team.name }}</span>
+                <span class="ml-auto text-sm text-gray-500">{{ team.memberCount }}명</span>
+              </label>
+            </div>
+
+            <div class="flex gap-2 pt-4 border-t border-gray-100">
+              <button class="btn btn-primary flex-1" :disabled="isSaving" @click="handleSaveTeams">
+                {{ isSaving ? '저장 중...' : '팀 배정 저장' }}
+              </button>
+              <button class="btn btn-outline flex-1" :disabled="isSaving" @click="toggleEditTeamMode">취소</button>
+            </div>
           </div>
         </div>
       </div>
@@ -258,40 +322,58 @@ const handleToggleStatus = async () => {
       <div class="space-y-6">
         <!-- Role 수정 -->
         <div class="card p-6">
-          <h2 class="font-semibold text-gray-900 mb-4">역할 권한</h2>
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="font-semibold text-gray-900">역할 권한</h2>
+            <button v-if="!isEditRoleMode" class="text-sm text-primary-600 hover:text-primary-700" @click="toggleEditRoleMode">수정</button>
+          </div>
 
-          <div v-if="!isEditMode" class="space-y-2">
-            <p class="text-gray-600">현재 역할</p>
+          <div v-if="!isEditRoleMode" class="space-y-2">
+            <p class="text-sm text-gray-600">현재 역할</p>
             <span class="badge inline-flex" :class="getRoleBadgeClass(staffMember.role)">
               {{ getRoleText(staffMember.role) }}
             </span>
           </div>
 
-          <div v-else class="space-y-2">
-            <label class="block">
-              <span class="text-sm font-medium text-gray-700 mb-2 block">역할 선택</span>
-              <select
-                v-model="editForm.role"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-              >
-                <option value="PENDING">승인 대기</option>
-                <option value="COACH">코치</option>
-                <option value="ADMIN">관리자</option>
-              </select>
-            </label>
-            <p class="text-xs text-gray-500">
-              * ADMIN: 모든 관리 기능 접근<br />
-              * COACH: 코칭 기능 접근<br />
-              * PENDING: 승인 대기 상태
-            </p>
-          </div>
+          <div v-else>
+            <div class="space-y-2 mb-4">
+              <label class="block">
+                <span class="text-sm font-medium text-gray-700 mb-2 block">역할 선택</span>
+                <select
+                  v-model="editForm.role"
+                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                >
+                  <option value="PENDING">승인 대기</option>
+                  <option value="COACH">코치</option>
+                  <option value="ADMIN">관리자</option>
+                </select>
+              </label>
+              <p class="text-xs text-gray-500">
+                * ADMIN: 모든 관리 기능 접근<br />
+                * COACH: 코칭 기능 접근<br />
+                * PENDING: 승인 대기 상태
+              </p>
+            </div>
 
-          <div v-if="isEditMode" class="flex gap-2 mt-4 pt-4 border-t border-gray-100">
-            <button class="btn btn-primary flex-1" :disabled="isSaving" @click="handleSave">
-              {{ isSaving ? '저장 중...' : '저장' }}
-            </button>
-            <button class="btn btn-outline flex-1" :disabled="isSaving" @click="toggleEditMode">취소</button>
+            <div class="flex gap-2 pt-4 border-t border-gray-100">
+              <button class="btn btn-primary flex-1" :disabled="isSaving" @click="handleSaveRole">
+                {{ isSaving ? '저장 중...' : '역할 저장' }}
+              </button>
+              <button class="btn btn-outline flex-1" :disabled="isSaving" @click="toggleEditRoleMode">취소</button>
+            </div>
           </div>
+        </div>
+
+        <!-- 상태 관리 -->
+        <div class="card p-6">
+          <h2 class="font-semibold text-gray-900 mb-4">상태 관리</h2>
+          <button
+            class="btn w-full"
+            :class="staffMember.isActive ? 'btn-outline text-red-600 border-red-300 hover:bg-red-50' : 'btn-primary'"
+            :disabled="isSaving"
+            @click="handleToggleStatus"
+          >
+            {{ staffMember.isActive ? '비활성화' : '활성화' }}
+          </button>
         </div>
       </div>
     </div>
