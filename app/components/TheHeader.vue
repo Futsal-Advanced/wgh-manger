@@ -83,11 +83,15 @@ const handleLogout = async () => {
         >
           <div class="w-8 h-8 bg-primary-100 rounded-full flex items-center justify-center">
             <span class="text-primary-700 font-medium text-sm">
-              {{ user?.name?.charAt(0) ?? 'U' }}
+              <ClientOnly fallback="U">
+                {{ user?.name?.charAt(0) ?? 'U' }}
+              </ClientOnly>
             </span>
           </div>
           <span class="hidden sm:block text-sm font-medium text-gray-700">
-            {{ user?.name ?? 'User' }}
+            <ClientOnly fallback="User">
+              {{ user?.name ?? 'User' }}
+            </ClientOnly>
           </span>
           <IconBase name="chevron-down" class="w-4 h-4 text-gray-500" />
         </button>
@@ -106,8 +110,16 @@ const handleLogout = async () => {
             class="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg border border-gray-200 py-1 z-50"
           >
             <div class="px-4 py-2 border-b border-gray-100">
-              <p class="text-sm font-medium text-gray-900">{{ user?.name }}</p>
-              <p class="text-xs text-gray-500">{{ user?.role }}</p>
+              <p class="text-sm font-medium text-gray-900">
+                <ClientOnly fallback="User">
+                  {{ user?.name }}
+                </ClientOnly>
+              </p>
+              <p class="text-xs text-gray-500">
+                <ClientOnly>
+                  {{ user?.role }}
+                </ClientOnly>
+              </p>
             </div>
             <button
               class="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2"
