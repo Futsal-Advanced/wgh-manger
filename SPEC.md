@@ -70,7 +70,7 @@ Mobile Layout
 5. 라우팅 구조
    /login
    /dashboard
-   /classes (캘린더 + 리스트 + 상세 통합)
+   /lessons (캘린더 + 리스트 + 상세 통합)
    /members
    /members/:id
    /staff (admin)
@@ -78,7 +78,7 @@ Mobile Layout
    /org (admin)
    /logs (admin)
 
-6. 수업 관리 – 핵심 페이지 (/classes)
+6. 수업 관리 – 핵심 페이지 (/lessons)
    🔥 단일 대시보드 구조 (분리 페이지 없음)
    구성 요소
 

@@ -148,7 +148,7 @@ export function useMembers() {
   };
 
   // 팀 미배정 회원
-  const noTeamMembers = computed(() => members.value.filter((m) => !m.teamId));
+  const noTeamMembers = computed(() => members.value.filter((m) => !m.teamUsers?.length));
 
   return {
     members: readonly(members),
