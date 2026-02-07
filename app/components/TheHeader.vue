@@ -41,10 +41,10 @@ const handleLogout = async () => {
     <!-- Right -->
     <div class="flex items-center gap-3">
       <!-- Notifications (placeholder) -->
-      <button class="p-2 text-gray-600 hover:text-gray-900 relative">
+      <!-- <button class="p-2 text-gray-600 hover:text-gray-900 relative">
         <IconBase name="bell" class="w-5 h-5" />
         <span class="absolute top-1 right-1 w-2 h-2 bg-danger rounded-full" />
-      </button>
+      </button> -->
 
       <!-- User Menu -->
       <div class="relative">
