@@ -24,7 +24,7 @@ const navItems: NavItem[] = [
   { name: '회원 관리', path: '/members', icon: 'users' },
   { name: '코칭스텝', path: '/staff', icon: 'user-check', adminOnly: true },
   { name: '지점 관리', path: '/org', icon: 'building', adminOnly: true },
-  { name: '감사 로그', path: '/logs', icon: 'file-text', adminOnly: true },
+  // { name: '감사 로그', path: '/logs', icon: 'file-text', adminOnly: true },
 ];
 
 const filteredNavItems = computed(() => navItems.filter((item) => !item.adminOnly || props.isAdmin));
