@@ -254,11 +254,18 @@ const handleRefreshAttendances = async () => {
 
 // 수업 생성 모달 열기
 const openCreateModal = () => {
+  // 캘린더에서 선택된 날짜를 YYYY-MM-DD 형식으로 변환
+  const selectedDate = calendarSelectedDate.value;
+  const year = selectedDate.getFullYear();
+  const month = String(selectedDate.getMonth() + 1).padStart(2, '0');
+  const day = String(selectedDate.getDate()).padStart(2, '0');
+  const dateStr = `${year}-${month}-${day}`;
+
   lessonForm.value = {
     type: 'TEAM_LESSON',
     title: '',
-    startAt: '',
-    endAt: '',
+    startAt: `${dateStr}T20:00`,
+    endAt: `${dateStr}T22:00`,
     status: 'OPEN',
   };
   repeatEnabled.value = false;
@@ -804,7 +811,11 @@ const lessonStatusOptionsForModal = [
                 </div>
                 <div class="flex items-center justify-between">
                   <span v-if="attendancesLastUpdated" class="text-xs text-gray-500"> {{ attendancesLastUpdated }} 기준 </span>
-                  <button class="btn btn-outline text-xs py-1 px-3 flex items-center" :disabled="isFetchingAttendances" @click="handleRefreshAttendances">
+                  <button
+                    class="btn btn-outline text-xs py-1 px-3 flex items-center"
+                    :disabled="isFetchingAttendances"
+                    @click="handleRefreshAttendances"
+                  >
                     <IconBase name="refresh" class="w-3 h-3 mr-1" :class="{ 'animate-spin': isFetchingAttendances }" />
                     {{ isFetchingAttendances ? '새로고침 중...' : '새로고침' }}
                   </button>
