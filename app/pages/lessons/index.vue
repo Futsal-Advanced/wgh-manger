@@ -584,11 +584,11 @@ const resetFilters = () => {
                 </div>
 
                 <div class="pt-4 border-t border-gray-200 flex gap-2">
-                  <button class="btn btn-outline flex-1" @click="openEditModal">
+                  <button class="btn btn-outline flex-1 flex items-center justify-center" @click="openEditModal">
                     <IconBase name="edit" class="w-4 h-4 mr-1" />
                     수정
                   </button>
-                  <button class="btn btn-outline text-red-600 border-red-300 hover:bg-red-50" @click="handleDeleteLesson()">
+                  <button class="btn btn-outline flex items-center justify-center text-red-600 border-red-300 hover:bg-red-50" @click="handleDeleteLesson()">
                     <IconBase name="trash" class="w-4 h-4" />
                   </button>
                 </div>
