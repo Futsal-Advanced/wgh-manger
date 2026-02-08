@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { Lesson, LessonType, LessonStatus, LessonCreateRequest, AttendanceStatus } from '~/types';
 
+const route = useRoute();
 const { isStaff } = useAuth();
-const { lessons, loadLessons, createLesson, updateLesson, deleteLesson, isLoading } = useLessons();
+const { lessons, loadLessons, createLesson, updateLesson, deleteLesson, isLoading, getLessonById } = useLessons();
 const { teams, loadTeams, getBranchName } = useBranches();
 const { useAttendancesQuery, updateAttendance, isUpdating } = useAttendances();
 
@@ -136,6 +137,21 @@ onMounted(async () => {
 
   await loadTeams();
   await loadLessonsWithFilters();
+
+  // URL에 lessonId가 있으면 해당 수업 상세 열기
+  const lessonId = route.query.lessonId;
+  if (lessonId) {
+    try {
+      const lesson = await getLessonById(Number(lessonId));
+      if (lesson) {
+        selectedLesson.value = lesson;
+        drawerTab.value = 'info';
+        isDrawerOpen.value = true;
+      }
+    } catch (error) {
+      console.error('Failed to load lesson:', error);
+    }
+  }
 });
 
 // 필터 적용하여 수업 로드

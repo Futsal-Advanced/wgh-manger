@@ -45,11 +45,11 @@ export function useApi() {
         alert(error?.message);
         // 401 Unauthorized - 인증 만료
         if (error.response?.status === 401) {
-          // if (import.meta.client) {
-          //   localStorage.removeItem('wgh_access_token');
-          //   localStorage.removeItem('wgh_refresh_token');
-          //   window.location.href = '/login';
-          // }
+          if (import.meta.client) {
+            localStorage.removeItem('wgh_access_token');
+            localStorage.removeItem('wgh_refresh_token');
+            window.location.href = '/login';
+          }
         }
         return Promise.reject(error);
       },

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Team, Position } from '~/types';
+import type { Team, Position, Lesson, LessonCreateRequest } from '~/types';
 
 const route = useRoute();
 const teamId = Number(route.params.id);
@@ -8,10 +8,12 @@ const { isAdmin } = useAuth();
 const { branches, loadBranches, getTeamCoaches, teams, loadTeams, getBranchName, updateTeam } = useBranches();
 const { staffList, coachStaff, loadStaff, assignCoachToTeam } = useStaff();
 const { members, loadMembers, createMember, assignMemberToTeam } = useMembers();
+const { createLesson, loadTeamLessons } = useLessons();
 
 const team = ref<Team | null>(null);
 const coaches = ref<any[]>([]);
 const teamMembers = ref<any[]>([]);
+const teamLessons = ref<Lesson[]>([]);
 const isLoading = ref(true);
 
 // 모달 상태
@@ -43,6 +45,33 @@ const newMemberForm = ref({
   position: null as Position | null,
 });
 
+// 수업 생성 모달
+const showCreateLessonModal = ref(false);
+const isSavingLesson = ref(false);
+const lessonForm = ref<LessonCreateRequest>({
+  type: 'TEAM_LESSON',
+  title: '',
+  startAt: '',
+  endAt: '',
+  status: 'OPEN',
+  teamId: teamId,
+});
+
+// 반복 생성 옵션
+const repeatEnabled = ref(false);
+const repeatDOW = ref<number>(0);
+
+// 요일 라벨
+const dowLabels: Record<number, string> = {
+  0: '일요일',
+  1: '월요일',
+  2: '화요일',
+  3: '수요일',
+  4: '목요일',
+  5: '금요일',
+  6: '토요일',
+};
+
 // 팀 회원 목록 로드
 const loadTeamMembers = async () => {
   try {
@@ -57,6 +86,15 @@ const loadTeamMembers = async () => {
   } catch (error) {
     console.error('Failed to load team members:', error);
     throw error;
+  }
+};
+
+// 팀 수업 목록 로드
+const loadLessons = async () => {
+  try {
+    teamLessons.value = await loadTeamLessons(teamId);
+  } catch (error) {
+    console.error('Failed to load team lessons:', error);
   }
 };
 
@@ -80,6 +118,9 @@ onMounted(async () => {
 
     // 팀 회원 목록 조회
     await loadTeamMembers();
+
+    // 팀 수업 목록 조회
+    await loadLessons();
   } catch (error) {
     console.error('Failed to load team:', error);
   } finally {
@@ -225,6 +266,159 @@ const dowOptions = [
   { value: 0, label: '일요일' },
 ];
 
+// 반복 생성용 요일 옵션
+const repeatDowOptions = [
+  { value: 0, label: '일요일' },
+  { value: 1, label: '월요일' },
+  { value: 2, label: '화요일' },
+  { value: 3, label: '수요일' },
+  { value: 4, label: '목요일' },
+  { value: 5, label: '금요일' },
+  { value: 6, label: '토요일' },
+];
+
+// 현재 월의 특정 요일에 해당하는 모든 날짜 구하기
+const getDatesForDOWInMonth = (year: number, month: number, dow: number): Date[] => {
+  const dates: Date[] = [];
+  const firstDay = new Date(year, month, 1);
+  const lastDay = new Date(year, month + 1, 0);
+
+  let current = new Date(firstDay);
+  while (current.getDay() !== dow) {
+    current.setDate(current.getDate() + 1);
+  }
+
+  while (current <= lastDay) {
+    dates.push(new Date(current));
+    current.setDate(current.getDate() + 7);
+  }
+
+  return dates;
+};
+
+// 수업 생성 모달 열기
+const openCreateLessonModal = () => {
+  // 기본 시간 설정 (팀 기본값 사용)
+  let defaultStartAt = '';
+  let defaultEndAt = '';
+
+  if (team.value?.defaultStartAt && team.value?.defaultEndAt) {
+    const baseDate = new Date().toISOString().split('T')[0];
+    defaultStartAt = `${baseDate}T${team.value.defaultStartAt}`;
+    defaultEndAt = `${baseDate}T${team.value.defaultEndAt}`;
+  }
+
+  lessonForm.value = {
+    type: 'TEAM_LESSON',
+    title: team.value?.name ? `${team.value.name} 수업` : '',
+    startAt: defaultStartAt,
+    endAt: defaultEndAt,
+    status: 'OPEN',
+    teamId: teamId,
+  };
+
+  // 반복 옵션 설정
+  if (team.value?.defaultDOW !== undefined && team.value?.defaultDOW !== null) {
+    repeatDOW.value = team.value.defaultDOW;
+    repeatEnabled.value = true;
+  } else {
+    repeatEnabled.value = false;
+    repeatDOW.value = 0;
+  }
+
+  showCreateLessonModal.value = true;
+};
+
+// 수업 생성
+const handleCreateLesson = async () => {
+  if (isSavingLesson.value) return;
+
+  if (!lessonForm.value.title || !lessonForm.value.startAt || !lessonForm.value.endAt) {
+    alert('필수 항목을 입력해주세요.');
+    return;
+  }
+
+  try {
+    isSavingLesson.value = true;
+
+    if (repeatEnabled.value && lessonForm.value.startAt) {
+      // 반복 생성
+      const startDate = new Date(lessonForm.value.startAt);
+      const year = startDate.getFullYear();
+      const month = startDate.getMonth();
+
+      const startTime = lessonForm.value.startAt.split('T')[1] || '00:00';
+      const endTime = lessonForm.value.endAt.split('T')[1] || '00:00';
+
+      const dates = getDatesForDOWInMonth(year, month, repeatDOW.value);
+
+      for (const date of dates) {
+        const dateStr = date.toISOString().split('T')[0];
+        await createLesson({
+          ...lessonForm.value,
+          startAt: `${dateStr}T${startTime}`,
+          endAt: `${dateStr}T${endTime}`,
+        });
+      }
+
+      alert(`${dates.length}개의 수업이 생성되었습니다.`);
+    } else {
+      // 단일 생성
+      await createLesson(lessonForm.value);
+      alert('수업이 생성되었습니다.');
+    }
+
+    showCreateLessonModal.value = false;
+    await loadLessons();
+  } catch (error) {
+    console.error('Failed to create lesson:', error);
+    alert('수업 생성 중 오류가 발생했습니다.');
+  } finally {
+    isSavingLesson.value = false;
+  }
+};
+
+// 수업 날짜 포맷
+const formatLessonDate = (startAt: string) => {
+  const start = new Date(startAt);
+  return start.toLocaleDateString('ko-KR', { month: 'short', day: 'numeric', weekday: 'short' });
+};
+
+// 수업 시간 포맷
+const formatLessonTimeRange = (startAt: string, endAt: string) => {
+  const start = new Date(startAt);
+  const end = new Date(endAt);
+  const startTime = start.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+  const endTime = end.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+  return `${startTime} - ${endTime}`;
+};
+
+// 수업 상태 라벨
+const getStatusLabel = (status: string) => {
+  const labels: Record<string, string> = {
+    OPEN: '모집중',
+    CLOSED: '마감',
+    CANCELLED: '취소됨',
+  };
+  return labels[status] || status;
+};
+
+// 수업 상태 배지 클래스
+const getStatusBadgeClass = (status: string) => {
+  const classes: Record<string, string> = {
+    OPEN: 'badge-green',
+    CLOSED: 'badge-gray',
+    CANCELLED: 'badge-red',
+  };
+  return classes[status] || 'badge-gray';
+};
+
+// 예정된 수업 수 (오늘 이후)
+const upcomingLessonsCount = computed(() => {
+  const now = new Date();
+  return teamLessons.value.filter((l) => new Date(l.startAt) >= now && l.status !== 'CANCELLED').length;
+});
+
 // 팀에 미배정된 회원 목록 (기존 회원 배정용)
 const availableMembers = computed(() => {
   // 현재 팀에 이미 배정된 회원 ID 목록
@@ -351,7 +545,7 @@ const handleCreateAndAssignMember = async () => {
             <p class="text-sm text-gray-500 mt-1">팀 회원</p>
           </div>
           <div class="text-center">
-            <p class="text-2xl font-bold text-gray-900">0</p>
+            <p class="text-2xl font-bold text-gray-900">{{ upcomingLessonsCount }}</p>
             <p class="text-sm text-gray-500 mt-1">예정 수업</p>
           </div>
         </div>
@@ -435,12 +629,45 @@ const handleCreateAndAssignMember = async () => {
       <div class="card">
         <div class="p-4 border-b border-gray-100 flex items-center justify-between">
           <h2 class="font-semibold text-gray-900">수업 일정</h2>
-          <button class="btn btn-primary flex items-center gap-2">
+          <button class="btn btn-primary flex items-center gap-2" @click="openCreateLessonModal">
             <IconBase name="plus" class="w-4 h-4" />
             수업 생성
           </button>
         </div>
-        <div class="p-8 text-center text-gray-500">수업 일정 API 연동 예정</div>
+        <div class="divide-y divide-gray-100">
+          <div v-for="lesson in teamLessons" :key="lesson.id" class="p-4 hover:bg-gray-50">
+            <div class="flex items-center justify-between gap-4">
+              <div class="flex items-center gap-3 flex-1 min-w-0">
+                <div class="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                  <IconBase name="calendar" class="w-5 h-5 text-blue-600" />
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <p class="font-medium text-gray-900 truncate">{{ lesson.title }}</p>
+                    <span class="badge flex-shrink-0" :class="getStatusBadgeClass(lesson.status)">
+                      {{ getStatusLabel(lesson.status) }}
+                    </span>
+                  </div>
+                  <p class="text-sm text-gray-500">
+                    <span class="block sm:inline">{{ formatLessonDate(lesson.startAt) }}</span>
+                    <span class="hidden sm:inline"> </span>
+                    <span class="block sm:inline">{{ formatLessonTimeRange(lesson.startAt, lesson.endAt) }}</span>
+                  </p>
+                </div>
+              </div>
+              <div class="flex items-center gap-4 flex-shrink-0">
+                <p class="text-sm font-medium min-w-[60px] text-right" :class="lesson.enrolledCount >= lesson.capacity ? 'text-red-600' : 'text-gray-900'">
+                  {{ lesson.enrolledCount }}/{{ lesson.capacity }}명
+                </p>
+                <NuxtLink :to="`/lessons?lessonId=${lesson.id}`" class="btn btn-sm btn-outline min-w-[56px]">
+                  상세
+                </NuxtLink>
+              </div>
+            </div>
+          </div>
+
+          <div v-if="teamLessons.length === 0" class="p-8 text-center text-gray-500">등록된 수업이 없습니다</div>
+        </div>
       </div>
     </div>
 
@@ -669,6 +896,88 @@ const handleCreateAndAssignMember = async () => {
             {{ isSavingTeam ? '저장 중...' : '저장' }}
           </button>
           <button class="btn btn-outline flex-1" :disabled="isSavingTeam" @click="showEditTeamModal = false">취소</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 수업 생성 모달 -->
+    <div
+      v-if="showCreateLessonModal"
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
+      @click.self="showCreateLessonModal = false"
+    >
+      <div class="card p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
+        <h3 class="text-lg font-semibold text-gray-900 mb-4">수업 생성</h3>
+        <div class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1"> 수업명 <span class="text-red-500">*</span> </label>
+            <input
+              v-model="lessonForm.title"
+              type="text"
+              class="w-full px-3 py-2 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              placeholder="수업명을 입력하세요"
+            />
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1"> 시작 시간 <span class="text-red-500">*</span> </label>
+            <input
+              v-model="lessonForm.startAt"
+              type="datetime-local"
+              class="w-full px-3 py-2 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+            />
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1"> 종료 시간 <span class="text-red-500">*</span> </label>
+            <input
+              v-model="lessonForm.endAt"
+              type="datetime-local"
+              class="w-full px-3 py-2 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+            />
+          </div>
+
+          <!-- 반복 생성 옵션 -->
+          <div
+            v-if="team?.defaultDOW !== null && team?.defaultDOW !== undefined"
+            class="p-3 bg-gray-50 rounded-lg"
+          >
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input v-model="repeatEnabled" type="checkbox" class="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500" />
+              <span class="text-sm font-medium text-gray-700"> {{ new Date().getMonth() + 1 }}월 매주 {{ dowLabels[repeatDOW] }} 반복 생성 </span>
+            </label>
+            <p v-if="repeatEnabled" class="text-xs text-gray-500 mt-2">
+              {{ getDatesForDOWInMonth(new Date().getFullYear(), new Date().getMonth(), repeatDOW).length }}개의 수업이 생성됩니다
+            </p>
+          </div>
+
+          <!-- 반복 생성 옵션 (팀 기본 요일 없을 때) -->
+          <div
+            v-else
+            class="p-3 bg-gray-50 rounded-lg"
+          >
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input v-model="repeatEnabled" type="checkbox" class="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500" />
+              <span class="text-sm font-medium text-gray-700"> {{ new Date().getMonth() + 1 }}월 매주 반복 생성 </span>
+            </label>
+            <div v-if="repeatEnabled" class="mt-2">
+              <UiSelectDropdown v-model="repeatDOW" :options="repeatDowOptions" placeholder="요일 선택" min-width="100%" />
+              <p class="text-xs text-gray-500 mt-2">
+                {{ getDatesForDOWInMonth(new Date().getFullYear(), new Date().getMonth(), repeatDOW).length }}개의 수업이 생성됩니다
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex gap-2 mt-6">
+          <button
+            class="btn btn-primary flex-1"
+            :disabled="!lessonForm.title || !lessonForm.startAt || !lessonForm.endAt || isSavingLesson"
+            @click="handleCreateLesson"
+          >
+            {{ isSavingLesson ? '생성 중...' : repeatEnabled ? '반복 생성' : '생성' }}
+          </button>
+          <button class="btn btn-outline flex-1" :disabled="isSavingLesson" @click="showCreateLessonModal = false">취소</button>
         </div>
       </div>
     </div>

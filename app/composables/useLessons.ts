@@ -197,6 +197,19 @@ export function useLessons() {
     });
   };
 
+  // 팀 수업 목록 조회
+  const loadTeamLessons = async (teamId: number): Promise<Lesson[]> => {
+    try {
+      const { data } = await api.get<PaginatedResponse<Lesson>>('/api/v1/lessons/team', {
+        params: { teamId },
+      });
+      return data.items;
+    } catch (error) {
+      console.error('Failed to load team lessons:', error);
+      throw error;
+    }
+  };
+
   return {
     lessons: readonly(lessons),
     isLoading: readonly(isLoading),
@@ -216,5 +229,6 @@ export function useLessons() {
     getLessonsByDate,
     getMonthSummary,
     getLessonsByDateRange,
+    loadTeamLessons,
   };
 }
