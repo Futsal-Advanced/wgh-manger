@@ -77,6 +77,13 @@ const getRoleBadgeClass = (role: UserRole) => {
   return classMap[role] || 'badge-gray';
 };
 
+// 역할 옵션
+const roleOptions = [
+  { value: 'PENDING', label: '승인 대기' },
+  { value: 'COACH', label: '코치' },
+  { value: 'ADMIN', label: '관리자' },
+];
+
 // 역할 편집 모드 토글
 const toggleEditRoleMode = () => {
   if (!staffMember.value) return;
@@ -332,17 +339,10 @@ const handleToggleStatus = async () => {
 
           <div v-else>
             <div class="space-y-2 mb-4">
-              <label class="block">
+              <div>
                 <span class="text-sm font-medium text-gray-700 mb-2 block">역할 선택</span>
-                <select
-                  v-model="editForm.role"
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                >
-                  <option value="PENDING">승인 대기</option>
-                  <option value="COACH">코치</option>
-                  <option value="ADMIN">관리자</option>
-                </select>
-              </label>
+                <UiSelectDropdown v-model="editForm.role" :options="roleOptions" placeholder="역할 선택" min-width="100%" />
+              </div>
               <p class="text-xs text-gray-500">
                 * ADMIN: 모든 관리 기능 접근<br />
                 * COACH: 코칭 기능 접근<br />

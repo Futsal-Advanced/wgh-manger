@@ -206,6 +206,25 @@ const positionLabels: Record<Position, string> = {
   PIVO: '피보',
 };
 
+// 포지션 옵션
+const positionOptions = [
+  { value: null, label: '선택 안 함' },
+  { value: 'FIXO', label: '픽소' },
+  { value: 'ALA', label: '알라' },
+  { value: 'PIVO', label: '피보' },
+];
+
+// 요일 옵션
+const dowOptions = [
+  { value: 1, label: '월요일' },
+  { value: 2, label: '화요일' },
+  { value: 3, label: '수요일' },
+  { value: 4, label: '목요일' },
+  { value: 5, label: '금요일' },
+  { value: 6, label: '토요일' },
+  { value: 0, label: '일요일' },
+];
+
 // 팀에 미배정된 회원 목록 (기존 회원 배정용)
 const availableMembers = computed(() => {
   // 현재 팀에 이미 배정된 회원 ID 목록
@@ -365,7 +384,6 @@ const handleCreateAndAssignMember = async () => {
               </div>
               <div class="text-right text-sm text-gray-500">
                 <p>{{ coach.status === 'APPROVED' ? '승인됨' : coach.status }}</p>
-                <p class="text-xs">{{ formatDate(coach.joinedAt) }}</p>
               </div>
             </div>
           </div>
@@ -395,9 +413,7 @@ const handleCreateAndAssignMember = async () => {
                 <div>
                   <div class="flex items-center gap-2">
                     <p class="font-medium text-gray-900">{{ member.userName }}</p>
-                    <span v-if="member.uniformNumber" class="text-sm text-gray-500">
-                      #{{ member.uniformNumber }}
-                    </span>
+                    <span v-if="member.uniformNumber" class="text-sm text-gray-500"> #{{ member.uniformNumber }} </span>
                     <span v-if="member.position" class="badge badge-gray text-xs">
                       {{ getPositionText(member.position) }}
                     </span>
@@ -406,12 +422,7 @@ const handleCreateAndAssignMember = async () => {
                 </div>
               </div>
               <div class="text-right">
-                <NuxtLink
-                  :to="`/members/${member.userId}`"
-                  class="text-primary-600 hover:text-primary-700 text-sm font-medium"
-                >
-                  상세
-                </NuxtLink>
+                <NuxtLink :to="`/members/${member.userId}`" class="text-primary-600 hover:text-primary-700 text-sm font-medium"> 상세 </NuxtLink>
               </div>
             </div>
           </div>
@@ -554,11 +565,7 @@ const handleCreateAndAssignMember = async () => {
           </div>
 
           <div class="flex gap-2 mt-6">
-            <button
-              class="btn btn-primary flex-1"
-              :disabled="!selectedMemberId || isSavingMember"
-              @click="handleAssignExistingMember"
-            >
+            <button class="btn btn-primary flex-1" :disabled="!selectedMemberId || isSavingMember" @click="handleAssignExistingMember">
               {{ isSavingMember ? '배정 중...' : '배정' }}
             </button>
             <button class="btn btn-outline flex-1" :disabled="isSavingMember" @click="showAddMemberModal = false">취소</button>
@@ -569,41 +576,20 @@ const handleCreateAndAssignMember = async () => {
         <div v-else class="space-y-4">
           <!-- 이름 -->
           <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">
-              이름 <span class="text-red-500">*</span>
-            </label>
-            <input
-              v-model="newMemberForm.name"
-              type="text"
-              placeholder="이름을 입력하세요"
-              class="input"
-            />
+            <label class="block text-sm font-medium text-gray-700 mb-1"> 이름 <span class="text-red-500">*</span> </label>
+            <input v-model="newMemberForm.name" type="text" placeholder="이름을 입력하세요" class="input" />
           </div>
 
           <!-- 등번호 -->
           <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">
-              등번호
-            </label>
-            <input
-              v-model.number="newMemberForm.uniformNumber"
-              type="number"
-              placeholder="등번호를 입력하세요"
-              class="input"
-            />
+            <label class="block text-sm font-medium text-gray-700 mb-1"> 등번호 </label>
+            <input v-model.number="newMemberForm.uniformNumber" type="number" placeholder="등번호를 입력하세요" class="input" />
           </div>
 
           <!-- 포지션 -->
           <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">
-              포지션
-            </label>
-            <select v-model="newMemberForm.position" class="input">
-              <option :value="null">선택 안 함</option>
-              <option v-for="(label, key) in positionLabels" :key="key" :value="key">
-                {{ label }}
-              </option>
-            </select>
+            <label class="block text-sm font-medium text-gray-700 mb-1"> 포지션 </label>
+            <UiSelectDropdown v-model="newMemberForm.position" :options="positionOptions" placeholder="선택 안 함" min-width="100%" />
           </div>
 
           <div class="text-sm text-gray-500 bg-gray-50 p-3 rounded-lg">
@@ -611,11 +597,7 @@ const handleCreateAndAssignMember = async () => {
           </div>
 
           <div class="flex gap-2 mt-6">
-            <button
-              class="btn btn-primary flex-1"
-              :disabled="!newMemberForm.name.trim() || isSavingMember"
-              @click="handleCreateAndAssignMember"
-            >
+            <button class="btn btn-primary flex-1" :disabled="!newMemberForm.name.trim() || isSavingMember" @click="handleCreateAndAssignMember">
               {{ isSavingMember ? '생성 중...' : '생성 및 배정' }}
             </button>
             <button class="btn btn-outline flex-1" :disabled="isSavingMember" @click="showAddMemberModal = false">취소</button>
@@ -625,11 +607,7 @@ const handleCreateAndAssignMember = async () => {
     </div>
 
     <!-- 팀 정보 수정 모달 -->
-    <div
-      v-if="showEditTeamModal"
-      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
-      @click.self="showEditTeamModal = false"
-    >
+    <div v-if="showEditTeamModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" @click.self="showEditTeamModal = false">
       <div class="card p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
         <h3 class="text-lg font-semibold text-gray-900 mb-4">팀 정보 수정</h3>
         <div class="space-y-4">
@@ -638,7 +616,7 @@ const handleCreateAndAssignMember = async () => {
             <input
               v-model="teamForm.name"
               type="text"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              class="w-full px-3 py-2 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
               placeholder="A팀"
             />
           </div>
@@ -660,18 +638,7 @@ const handleCreateAndAssignMember = async () => {
             <div class="space-y-3">
               <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1"> 기본 요일 </label>
-                <select
-                  v-model.number="teamForm.defaultDOW"
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                >
-                  <option :value="1">월요일</option>
-                  <option :value="2">화요일</option>
-                  <option :value="3">수요일</option>
-                  <option :value="4">목요일</option>
-                  <option :value="5">금요일</option>
-                  <option :value="6">토요일</option>
-                  <option :value="0">일요일</option>
-                </select>
+                <UiSelectDropdown v-model="teamForm.defaultDOW" :options="dowOptions" placeholder="요일 선택" min-width="100%" />
               </div>
 
               <div class="grid grid-cols-2 gap-3">
@@ -680,7 +647,7 @@ const handleCreateAndAssignMember = async () => {
                   <input
                     v-model="teamForm.defaultStartAt"
                     type="time"
-                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                    class="w-full px-3 py-2 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                   />
                 </div>
                 <div>
@@ -688,14 +655,12 @@ const handleCreateAndAssignMember = async () => {
                   <input
                     v-model="teamForm.defaultEndAt"
                     type="time"
-                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                    class="w-full px-3 py-2 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                   />
                 </div>
               </div>
 
-              <div class="text-xs text-gray-500 bg-gray-50 p-2 rounded">
-                💡 기본 수업 정보는 새 수업 생성 시 자동으로 적용됩니다.
-              </div>
+              <div class="text-xs text-gray-500 bg-gray-50 p-2 rounded">💡 기본 수업 정보는 새 수업 생성 시 자동으로 적용됩니다.</div>
             </div>
           </div>
         </div>

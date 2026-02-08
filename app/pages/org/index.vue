@@ -179,6 +179,24 @@ const formatDate = (dateStr: string) => {
     day: 'numeric',
   });
 };
+
+// 지점 옵션
+const branchOptions = computed(() => [
+  { value: 0, label: '지점을 선택하세요' },
+  ...branches.value.map((b) => ({ value: b.id, label: b.name })),
+]);
+
+// 요일 옵션
+const dowOptions = [
+  { value: '', label: '선택 안 함' },
+  { value: '1', label: '월요일' },
+  { value: '2', label: '화요일' },
+  { value: '3', label: '수요일' },
+  { value: '4', label: '목요일' },
+  { value: '5', label: '금요일' },
+  { value: '6', label: '토요일' },
+  { value: '0', label: '일요일' },
+];
 </script>
 
 <template>
@@ -280,7 +298,7 @@ const formatDate = (dateStr: string) => {
             <input
               v-model="branchForm.name"
               type="text"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              class="w-full px-3 py-2 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
               placeholder="강남점"
             />
           </div>
@@ -310,21 +328,13 @@ const formatDate = (dateStr: string) => {
             <input
               v-model="teamForm.name"
               type="text"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              class="w-full px-3 py-2 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
               placeholder="A팀"
             />
           </div>
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-1"> 소속 지점 <span class="text-red-500">*</span> </label>
-            <select
-              v-model="teamForm.branchId"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-            >
-              <option :value="0" disabled>지점을 선택하세요</option>
-              <option v-for="branch in branches" :key="branch.id" :value="branch.id">
-                {{ branch.name }}
-              </option>
-            </select>
+            <UiSelectDropdown v-model="teamForm.branchId" :options="branchOptions" placeholder="지점을 선택하세요" min-width="100%" />
           </div>
 
           <!-- 기본 수업 정보 -->
@@ -334,19 +344,7 @@ const formatDate = (dateStr: string) => {
             <div class="space-y-3">
               <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1"> 기본 요일 </label>
-                <select
-                  v-model="teamForm.defaultDOW"
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                >
-                  <option value="">선택 안 함</option>
-                  <option value="1">월요일</option>
-                  <option value="2">화요일</option>
-                  <option value="3">수요일</option>
-                  <option value="4">목요일</option>
-                  <option value="5">금요일</option>
-                  <option value="6">토요일</option>
-                  <option value="0">일요일</option>
-                </select>
+                <UiSelectDropdown v-model="teamForm.defaultDOW" :options="dowOptions" placeholder="선택 안 함" min-width="100%" />
               </div>
 
               <div class="grid grid-cols-2 gap-3">
@@ -355,7 +353,7 @@ const formatDate = (dateStr: string) => {
                   <input
                     v-model="teamForm.defaultStartAt"
                     type="time"
-                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                    class="w-full px-3 py-2 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                   />
                 </div>
                 <div>
@@ -363,7 +361,7 @@ const formatDate = (dateStr: string) => {
                   <input
                     v-model="teamForm.defaultEndAt"
                     type="time"
-                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                    class="w-full px-3 py-2 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                   />
                 </div>
               </div>

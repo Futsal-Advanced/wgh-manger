@@ -431,20 +431,83 @@ const resetFilters = () => {
   filterStatus.value = '';
   filterTeamId.value = null;
 };
+
+// 수업 타입 옵션
+const lessonTypeOptions = [
+  { value: '', label: '전체 타입' },
+  { value: 'TEAM_LESSON', label: '팀 수업' },
+  { value: 'OPEN_LESSON', label: '오픈 수업' },
+];
+
+// 수업 상태 옵션
+const lessonStatusOptions = [
+  { value: '', label: '전체 상태' },
+  { value: 'OPEN', label: '모집중' },
+  { value: 'CLOSED', label: '마감' },
+  { value: 'CANCELLED', label: '취소됨' },
+];
+
+// 팀 옵션
+const teamOptions = computed(() => [
+  { value: null, label: '전체 팀' },
+  ...teams.value.map((t) => ({
+    value: t.id,
+    label: `${getBranchName(t.branchId || 0)} - ${t.name}`,
+  })),
+]);
+
+// 모달용 수업 타입 옵션
+const lessonTypeOptionsForModal = [
+  { value: 'TEAM_LESSON', label: '팀 수업' },
+  { value: 'OPEN_LESSON', label: '오픈 수업' },
+];
+
+// 모달용 팀 옵션
+const teamOptionsForModal = computed(() => [
+  { value: undefined, label: '팀을 선택하세요' },
+  ...teams.value.map((t) => ({
+    value: t.id,
+    label: `${getBranchName(t.branchId || 0)} - ${t.name}`,
+  })),
+]);
+
+// 요일 옵션
+const dowOptions = [
+  { value: 0, label: '일요일' },
+  { value: 1, label: '월요일' },
+  { value: 2, label: '화요일' },
+  { value: 3, label: '수요일' },
+  { value: 4, label: '목요일' },
+  { value: 5, label: '금요일' },
+  { value: 6, label: '토요일' },
+];
+
+// 모달용 상태 옵션
+const lessonStatusOptionsForModal = [
+  { value: 'OPEN', label: '모집중' },
+  { value: 'CLOSED', label: '마감' },
+  { value: 'CANCELLED', label: '취소됨' },
+];
 </script>
 
 <template>
   <div class="space-y-4">
     <!-- 헤더 -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-      <div>
+    <div>
+      <div class="flex items-center justify-between">
         <h1 class="text-2xl font-bold text-gray-900">수업 관리</h1>
-        <p class="text-sm text-gray-500 mt-1">전체 수업을 관리합니다</p>
+        <button class="hidden sm:flex btn btn-primary items-center gap-2" @click="openCreateModal">
+          <IconBase name="plus" class="w-5 h-5" />
+          수업 생성
+        </button>
       </div>
-      <button class="btn btn-primary flex items-center gap-2" @click="openCreateModal">
-        <IconBase name="plus" class="w-5 h-5" />
-        수업 생성
-      </button>
+      <div class="flex items-center justify-between mt-1">
+        <p class="text-sm text-gray-500">전체 수업을 관리합니다</p>
+        <button class="sm:hidden btn btn-primary btn-sm flex items-center gap-1" @click="openCreateModal">
+          <IconBase name="plus" class="w-4 h-4" />
+          수업 생성
+        </button>
+      </div>
     </div>
 
     <!-- 뷰 모드 탭 -->
@@ -493,33 +556,19 @@ const resetFilters = () => {
           <div class="flex flex-wrap gap-2">
             <div>
               <label class="block text-xs text-gray-600 mb-1">조회 월</label>
-              <input v-model="selectedYearMonth" type="month" class="text-sm border border-gray-300 rounded-lg px-3 py-2" />
+              <input v-model="selectedYearMonth" type="month" class="text-base border border-gray-300 rounded-lg px-3 py-2" />
             </div>
             <div>
               <label class="block text-xs text-gray-600 mb-1">조회 일자</label>
-              <input v-model="selectedDate" type="date" class="text-sm border border-gray-300 rounded-lg px-3 py-2" />
+              <input v-model="selectedDate" type="date" class="text-base border border-gray-300 rounded-lg px-3 py-2" />
             </div>
           </div>
 
           <!-- 기타 필터 -->
           <div class="flex flex-wrap gap-2">
-            <select v-model="filterType" class="text-sm border border-gray-300 rounded-lg px-3 py-2">
-              <option value="">전체 타입</option>
-              <option value="TEAM_LESSON">팀 수업</option>
-              <option value="OPEN_LESSON">오픈 수업</option>
-            </select>
-
-            <select v-model="filterStatus" class="text-sm border border-gray-300 rounded-lg px-3 py-2">
-              <option value="">전체 상태</option>
-              <option value="OPEN">모집중</option>
-              <option value="CLOSED">마감</option>
-              <option value="CANCELLED">취소됨</option>
-            </select>
-
-            <select v-model="filterTeamId" class="text-sm border border-gray-300 rounded-lg px-3 py-2">
-              <option :value="null">전체 팀</option>
-              <option v-for="team in teams" :key="team.id" :value="team.id">{{ getBranchName(team.branchId || 0) }} - {{ team.name }}</option>
-            </select>
+            <UiSelectDropdown v-model="filterType" :options="lessonTypeOptions" placeholder="전체 타입" min-width="120px" />
+            <UiSelectDropdown v-model="filterStatus" :options="lessonStatusOptions" placeholder="전체 상태" min-width="120px" />
+            <UiSelectDropdown v-model="filterTeamId" :options="teamOptions" placeholder="전체 팀" min-width="160px" />
 
             <button class="text-sm text-gray-500 hover:text-gray-700 px-3 py-2" @click="resetFilters">초기화</button>
 
@@ -739,7 +788,7 @@ const resetFilters = () => {
                 </div>
                 <div class="flex items-center justify-between">
                   <span v-if="attendancesLastUpdated" class="text-xs text-gray-500"> {{ attendancesLastUpdated }} 기준 </span>
-                  <button class="btn btn-outline text-xs py-1 px-3" :disabled="isFetchingAttendances" @click="handleRefreshAttendances">
+                  <button class="btn btn-outline text-xs py-1 px-3 flex items-center" :disabled="isFetchingAttendances" @click="handleRefreshAttendances">
                     <IconBase name="refresh" class="w-3 h-3 mr-1" :class="{ 'animate-spin': isFetchingAttendances }" />
                     {{ isFetchingAttendances ? '새로고침 중...' : '새로고침' }}
                   </button>
@@ -776,7 +825,7 @@ const resetFilters = () => {
                   <div class="flex gap-2">
                     <button
                       v-if="attendance.attendanceStatus !== 'ATTENDED'"
-                      class="btn btn-outline text-sm py-2 flex-1 flex flex-col items-center gap-1 text-green-600 border-green-300 hover:bg-green-50"
+                      class="btn btn-outline text-sm py-2 flex-1 flex items-center justify-center gap-1 text-green-600 border-green-300 hover:bg-green-50"
                       :disabled="isUpdating"
                       @click="handleAttendanceCheck(attendance.userId, 'ATTENDED')"
                     >
@@ -785,7 +834,7 @@ const resetFilters = () => {
                     </button>
                     <button
                       v-if="attendance.attendanceStatus !== 'ABSENT'"
-                      class="btn btn-outline text-sm py-2 flex-1 flex flex-col items-center gap-1 text-red-600 border-red-300 hover:bg-red-50"
+                      class="btn btn-outline text-sm py-2 flex-1 flex items-center justify-center gap-1 text-red-600 border-red-300 hover:bg-red-50"
                       :disabled="isUpdating"
                       @click="handleAttendanceCheck(attendance.userId, 'ABSENT')"
                     >
@@ -794,7 +843,7 @@ const resetFilters = () => {
                     </button>
                     <button
                       v-if="attendance.attendanceStatus !== 'PENDING'"
-                      class="btn btn-outline text-sm py-2 flex-1 flex flex-col items-center gap-1"
+                      class="btn btn-outline text-sm py-2 flex-1 flex items-center justify-center gap-1"
                       :disabled="isUpdating"
                       @click="handleAttendanceCheck(attendance.userId, 'PENDING')"
                     >
@@ -835,13 +884,7 @@ const resetFilters = () => {
         <div class="space-y-4">
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-1"> 수업 타입 <span class="text-red-500">*</span> </label>
-            <select
-              v-model="lessonForm.type"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-            >
-              <option value="TEAM_LESSON">팀 수업</option>
-              <option value="OPEN_LESSON">오픈 수업</option>
-            </select>
+            <UiSelectDropdown v-model="lessonForm.type" :options="lessonTypeOptionsForModal" placeholder="수업 타입 선택" min-width="100%" />
           </div>
 
           <div>
@@ -849,20 +892,14 @@ const resetFilters = () => {
             <input
               v-model="lessonForm.title"
               type="text"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              class="w-full px-3 py-2 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
               placeholder="A팀 수업"
             />
           </div>
 
           <div v-if="lessonForm.type === 'TEAM_LESSON'">
             <label class="block text-sm font-medium text-gray-700 mb-1"> 팀 <span class="text-red-500">*</span> </label>
-            <select
-              v-model="lessonForm.teamId"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-            >
-              <option :value="undefined">팀을 선택하세요</option>
-              <option v-for="team in teams" :key="team.id" :value="team.id">{{ getBranchName(team.branchId || 0) }} - {{ team.name }}</option>
-            </select>
+            <UiSelectDropdown v-model="lessonForm.teamId" :options="teamOptionsForModal" placeholder="팀을 선택하세요" min-width="100%" />
           </div>
 
           <div v-if="lessonForm.type === 'OPEN_LESSON'">
@@ -871,7 +908,7 @@ const resetFilters = () => {
               v-model.number="lessonForm.capacity"
               type="number"
               min="1"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              class="w-full px-3 py-2 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
               placeholder="30"
             />
           </div>
@@ -881,7 +918,7 @@ const resetFilters = () => {
             <input
               v-model="lessonForm.startAt"
               type="datetime-local"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              class="w-full px-3 py-2 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
             />
           </div>
 
@@ -890,7 +927,7 @@ const resetFilters = () => {
             <input
               v-model="lessonForm.endAt"
               type="datetime-local"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              class="w-full px-3 py-2 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
             />
           </div>
 
@@ -915,12 +952,7 @@ const resetFilters = () => {
               <span class="text-sm font-medium text-gray-700"> {{ new Date().getMonth() + 1 }}월 매주 반복 생성 </span>
             </label>
             <div v-if="repeatEnabled" class="mt-2">
-              <select
-                v-model="repeatDOW"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent text-sm"
-              >
-                <option v-for="(label, dow) in dowLabels" :key="dow" :value="Number(dow)">{{ label }}</option>
-              </select>
+              <UiSelectDropdown v-model="repeatDOW" :options="dowOptions" placeholder="요일 선택" min-width="100%" />
               <p class="text-xs text-gray-500 mt-2">
                 {{ getDatesForDOWInMonth(new Date().getFullYear(), new Date().getMonth(), repeatDOW).length }}개의 수업이 생성됩니다
               </p>
@@ -942,19 +974,13 @@ const resetFilters = () => {
     </div>
 
     <!-- 수업 수정 모달 -->
-    <div v-if="showEditModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" @click.self="showEditModal = false">
+    <div v-if="showEditModal" class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50" @click.self="showEditModal = false">
       <div class="card p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
         <h3 class="text-lg font-semibold text-gray-900 mb-4">수업 수정</h3>
         <div class="space-y-4">
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-1"> 수업 타입 <span class="text-red-500">*</span> </label>
-            <select
-              v-model="lessonForm.type"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-            >
-              <option value="TEAM_LESSON">팀 수업</option>
-              <option value="OPEN_LESSON">오픈 수업</option>
-            </select>
+            <UiSelectDropdown v-model="lessonForm.type" :options="lessonTypeOptionsForModal" placeholder="수업 타입 선택" min-width="100%" />
           </div>
 
           <div>
@@ -962,20 +988,14 @@ const resetFilters = () => {
             <input
               v-model="lessonForm.title"
               type="text"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              class="w-full px-3 py-2 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
               placeholder="A팀 수업"
             />
           </div>
 
           <div v-if="lessonForm.type === 'TEAM_LESSON'">
             <label class="block text-sm font-medium text-gray-700 mb-1"> 팀 <span class="text-red-500">*</span> </label>
-            <select
-              v-model="lessonForm.teamId"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-            >
-              <option :value="undefined">팀을 선택하세요</option>
-              <option v-for="team in teams" :key="team.id" :value="team.id">{{ getBranchName(team.branchId || 0) }} - {{ team.name }}</option>
-            </select>
+            <UiSelectDropdown v-model="lessonForm.teamId" :options="teamOptionsForModal" placeholder="팀을 선택하세요" min-width="100%" />
           </div>
 
           <div v-if="lessonForm.type === 'OPEN_LESSON'">
@@ -984,7 +1004,7 @@ const resetFilters = () => {
               v-model.number="lessonForm.capacity"
               type="number"
               min="1"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              class="w-full px-3 py-2 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
               placeholder="30"
             />
           </div>
@@ -994,7 +1014,7 @@ const resetFilters = () => {
             <input
               v-model="lessonForm.startAt"
               type="datetime-local"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              class="w-full px-3 py-2 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
             />
           </div>
 
@@ -1003,20 +1023,13 @@ const resetFilters = () => {
             <input
               v-model="lessonForm.endAt"
               type="datetime-local"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              class="w-full px-3 py-2 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
             />
           </div>
 
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-1"> 상태 <span class="text-red-500">*</span> </label>
-            <select
-              v-model="lessonForm.status"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-            >
-              <option value="OPEN">모집중</option>
-              <option value="CLOSED">마감</option>
-              <option value="CANCELLED">취소됨</option>
-            </select>
+            <UiSelectDropdown v-model="lessonForm.status" :options="lessonStatusOptionsForModal" placeholder="상태 선택" min-width="100%" />
           </div>
         </div>
 

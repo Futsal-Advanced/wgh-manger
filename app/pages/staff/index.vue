@@ -78,6 +78,15 @@ const getTeamNames = (teamList: Staff['teams']) => {
   if (!teamList || teamList.length === 0) return '팀 미배정';
   return teamList.map((t) => `${t.branchName} - ${t.teamName}`).join(', ');
 };
+
+// 팀 옵션
+const teamOptions = computed(() => [
+  { value: null, label: '전체 팀' },
+  ...teams.value.map((t) => ({
+    value: t.id,
+    label: `${getBranchName(t.branchId || 0)} - ${t.name}`,
+  })),
+]);
 </script>
 
 <template>
@@ -103,13 +112,7 @@ const getTeamNames = (teamList: Staff['teams']) => {
           />
         </div>
         <div class="sm:w-48">
-          <select
-            v-model="searchTeamId"
-            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent h-[44px]"
-          >
-            <option :value="null">전체 팀</option>
-            <option v-for="team in teams" :key="team.id" :value="team.id">{{ getBranchName(team.branchId || 0) }} - {{ team.name }}</option>
-          </select>
+          <UiSelectDropdown v-model="searchTeamId" :options="teamOptions" placeholder="전체 팀" min-width="100%" />
         </div>
       </div>
     </div>
@@ -143,29 +146,34 @@ const getTeamNames = (teamList: Staff['teams']) => {
       <!-- 스텝 목록 -->
       <div class="divide-y divide-gray-100">
         <div v-for="s in displayedStaff" :key="s.id" class="p-4 hover:bg-gray-50 transition-colors">
-          <div class="flex items-start justify-between gap-4">
-            <div class="flex items-center gap-4 flex-1">
-              <div class="w-12 h-12 bg-primary-100 rounded-full flex items-center justify-center flex-shrink-0">
-                <span class="text-primary-700 font-bold text-lg">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-start gap-3 flex-1 min-w-0">
+              <div class="w-10 h-10 sm:w-12 sm:h-12 bg-primary-100 rounded-full flex items-center justify-center flex-shrink-0">
+                <span class="text-primary-700 font-bold text-base sm:text-lg">
                   {{ s.name.charAt(0) }}
                 </span>
               </div>
-              <div class="flex-1">
+              <div class="flex-1 min-w-0">
                 <div class="flex items-center gap-2 flex-wrap">
                   <p class="font-medium text-gray-900">{{ s.name }}</p>
                   <span class="badge" :class="getRoleBadgeClass(s.role)">
                     {{ getRoleText(s.role) }}
                   </span>
                 </div>
-                <p class="text-sm text-gray-500 mt-1">팀: {{ getTeamNames(s.teams) }}</p>
+                <div class="flex flex-wrap gap-1 mt-2">
+                  <template v-if="s.teams && s.teams.length > 0">
+                    <span v-for="team in s.teams" :key="team.teamId" class="badge badge-gray text-xs">
+                      {{ team.branchName }} - {{ team.teamName }}
+                    </span>
+                  </template>
+                  <span v-else class="badge badge-gray text-xs">팀 미배정</span>
+                </div>
               </div>
             </div>
 
-            <div class="flex items-center gap-3 flex-shrink-0">
-              <div class="text-right text-sm text-gray-500">
-                <p>가입: {{ formatDate(s.createdAt) }}</p>
-              </div>
-              <NuxtLink :to="`/staff/${s.id}`" class="btn btn-outline text-sm"> 상세 </NuxtLink>
+            <div class="flex flex-col sm:flex-row items-end sm:items-center gap-2 sm:gap-3 flex-shrink-0">
+              <p class="text-xs sm:text-sm text-gray-500 hidden sm:block">{{ formatDate(s.createdAt) }}</p>
+              <NuxtLink :to="`/staff/${s.id}`" class="btn btn-outline text-sm py-1 px-3"> 상세 </NuxtLink>
             </div>
           </div>
         </div>

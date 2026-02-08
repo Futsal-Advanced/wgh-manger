@@ -30,7 +30,8 @@ const filteredLogs = computed(() => {
 })
 
 // 로그 타입 옵션
-const logTypes: { value: AuditLogType; label: string }[] = [
+const logTypeOptions = [
+  { value: null, label: '전체 작업' },
   { value: 'class_cancelled', label: '수업 취소' },
   { value: 'capacity_changed', label: '정원 변경' },
   { value: 'team_assignment', label: '팀 배정' },
@@ -39,7 +40,8 @@ const logTypes: { value: AuditLogType; label: string }[] = [
 ]
 
 // 대상 타입 옵션
-const targetTypes: { value: 'class' | 'member' | 'staff' | 'team'; label: string }[] = [
+const targetTypeOptions = [
+  { value: null, label: '전체 대상' },
   { value: 'class', label: '수업' },
   { value: 'member', label: '회원' },
   { value: 'staff', label: '스텝' },
@@ -91,46 +93,16 @@ const getLogTypeColor = (type: AuditLogType): string => {
     <!-- 필터 -->
     <div class="card p-4">
       <div class="flex flex-wrap gap-3">
-        <select
-          v-model="filterType"
-          class="text-sm border border-gray-300 rounded-lg px-3 py-2"
-        >
-          <option :value="null">전체 작업</option>
-          <option v-for="t in logTypes" :key="t.value" :value="t.value">
-            {{ t.label }}
-          </option>
-        </select>
-
-        <select
-          v-model="filterTargetType"
-          class="text-sm border border-gray-300 rounded-lg px-3 py-2"
-        >
-          <option :value="null">전체 대상</option>
-          <option v-for="t in targetTypes" :key="t.value" :value="t.value">
-            {{ t.label }}
-          </option>
-        </select>
+        <UiSelectDropdown v-model="filterType" :options="logTypeOptions" placeholder="전체 작업" min-width="130px" />
+        <UiSelectDropdown v-model="filterTargetType" :options="targetTypeOptions" placeholder="전체 대상" min-width="120px" />
 
         <div class="flex items-center gap-2">
-          <input
-            v-model="filterDateFrom"
-            type="date"
-            class="text-sm border border-gray-300 rounded-lg px-3 py-2"
-          />
+          <input v-model="filterDateFrom" type="date" class="text-base border border-gray-300 rounded-lg px-3 py-2" />
           <span class="text-gray-400">~</span>
-          <input
-            v-model="filterDateTo"
-            type="date"
-            class="text-sm border border-gray-300 rounded-lg px-3 py-2"
-          />
+          <input v-model="filterDateTo" type="date" class="text-base border border-gray-300 rounded-lg px-3 py-2" />
         </div>
 
-        <button
-          class="text-sm text-gray-500 hover:text-gray-700 px-3 py-2"
-          @click="resetFilters"
-        >
-          초기화
-        </button>
+        <button class="text-sm text-gray-500 hover:text-gray-700 px-3 py-2" @click="resetFilters">초기화</button>
       </div>
     </div>
 

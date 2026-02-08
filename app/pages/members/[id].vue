@@ -109,6 +109,31 @@ const positionLabels: Record<Position, string> = {
   PIVO: '피보',
 };
 
+// 포지션 옵션
+const positionOptions = [
+  { value: '', label: '선택 안 함' },
+  { value: 'FIXO', label: '픽소' },
+  { value: 'ALA', label: '알라' },
+  { value: 'PIVO', label: '피보' },
+];
+
+// 팀 상태 옵션
+const teamStatusOptions = [
+  { value: 'PENDING', label: '대기' },
+  { value: 'APPROVED', label: '승인' },
+  { value: 'REJECTED', label: '거절' },
+  { value: 'CANCELED', label: '취소' },
+];
+
+// 팀 옵션
+const teamOptions = computed(() => [
+  { value: 0, label: '팀을 선택하세요' },
+  ...teams.value.map((t) => ({
+    value: t.id,
+    label: `${t.branchId ? getBranchName(t.branchId) : '지점 미정'} - ${t.name}`,
+  })),
+]);
+
 // 보강권 상태 라벨
 const ticketStatusLabels = {
   AVAILABLE: '사용 가능',
@@ -347,21 +372,13 @@ const handleToggleActiveStatus = async () => {
                 type="number"
                 min="0"
                 max="99"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                class="w-full px-3 py-2 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                 placeholder="등번호"
               />
             </div>
             <div>
               <label class="block text-sm font-medium text-gray-700 mb-1">포지션</label>
-              <select
-                v-model="editForm.position"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-              >
-                <option value="">선택 안 함</option>
-                <option v-for="(label, key) in positionLabels" :key="key" :value="key">
-                  {{ label }}
-                </option>
-              </select>
+              <UiSelectDropdown v-model="editForm.position" :options="positionOptions" placeholder="선택 안 함" min-width="100%" />
             </div>
             <button class="btn btn-primary w-full" :disabled="isSaving" @click="handleSave">
               {{ isSaving ? '저장 중...' : '저장' }}
@@ -377,9 +394,9 @@ const handleToggleActiveStatus = async () => {
           </div>
           <div v-if="member.teamUsers && member.teamUsers.length > 0" class="divide-y divide-gray-100">
             <div v-for="teamUser in member.teamUsers" :key="teamUser.id" class="p-4">
-              <div class="flex items-center justify-between">
+              <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div class="flex-1">
-                  <div class="flex items-center gap-2">
+                  <div class="flex items-center gap-2 flex-wrap">
                     <p class="font-medium text-gray-900">{{ teamUser.teamName }}</p>
                     <span class="text-sm text-gray-500">{{ teamUser.branchName }}</span>
                     <span
@@ -398,18 +415,13 @@ const handleToggleActiveStatus = async () => {
                   </p>
                   <p class="text-xs text-gray-400 mt-1">가입일: {{ formatDate(teamUser.joinedAt) }}</p>
                 </div>
-                <div class="flex gap-1 ml-4">
-                  <select
-                    :value="teamUser.status"
-                    :disabled="isUpdatingTeamStatus"
-                    class="text-sm px-2 py-1 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                    @change="handleUpdateTeamUserStatus(teamUser.id, ($event.target as HTMLSelectElement).value)"
-                  >
-                    <option value="PENDING">대기</option>
-                    <option value="APPROVED">승인</option>
-                    <option value="REJECTED">거절</option>
-                    <option value="CANCELED">취소</option>
-                  </select>
+                <div class="w-full sm:w-auto">
+                  <UiSelectDropdown
+                    :model-value="teamUser.status"
+                    :options="teamStatusOptions"
+                    min-width="100px"
+                    @update:model-value="(val) => handleUpdateTeamUserStatus(teamUser.id, val)"
+                  />
                 </div>
               </div>
             </div>
@@ -528,15 +540,7 @@ const handleToggleActiveStatus = async () => {
         <div class="space-y-4">
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-1"> 팀 선택 <span class="text-red-500">*</span> </label>
-            <select
-              v-model="teamAssignForm.teamId"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-            >
-              <option :value="0">팀을 선택하세요</option>
-              <option v-for="team in teams" :key="team.id" :value="team.id">
-                {{ team.branchId ? getBranchName(team.branchId) : '지점 미정' }} - {{ team.name }}
-              </option>
-            </select>
+            <UiSelectDropdown v-model="teamAssignForm.teamId" :options="teamOptions" placeholder="팀을 선택하세요" min-width="100%" />
             <p class="text-xs text-gray-500 mt-1">팀에 배정되면 자동으로 승인 상태가 됩니다</p>
           </div>
         </div>
@@ -564,7 +568,7 @@ const handleToggleActiveStatus = async () => {
               v-model.number="ticketGrantForm.count"
               type="number"
               min="1"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              class="w-full px-3 py-2 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
               placeholder="1"
             />
           </div>
@@ -573,7 +577,7 @@ const handleToggleActiveStatus = async () => {
             <input
               v-model="ticketGrantForm.expiredAt"
               type="datetime-local"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              class="w-full px-3 py-2 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
             />
           </div>
           <div>
@@ -581,7 +585,7 @@ const handleToggleActiveStatus = async () => {
             <textarea
               v-model="ticketGrantForm.memo"
               rows="3"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              class="w-full px-3 py-2 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
               placeholder="지급 사유 등을 입력하세요"
             ></textarea>
           </div>

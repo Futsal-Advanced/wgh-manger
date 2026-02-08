@@ -253,6 +253,21 @@ const getStatusClass = (status: LessonStatus) => {
 const handleCreateClick = () => {
   emit('create-click');
 };
+
+// 수업 타입 옵션
+const lessonTypeOptions = [
+  { value: '', label: '전체 유형' },
+  { value: 'TEAM_LESSON', label: '팀수업' },
+  { value: 'OPEN_LESSON', label: '오픈수업' },
+];
+
+// 수업 상태 옵션
+const lessonStatusOptions = [
+  { value: '', label: '전체 상태' },
+  { value: 'OPEN', label: '모집중' },
+  { value: 'CLOSED', label: '마감' },
+  { value: 'CANCELLED', label: '취소' },
+];
 </script>
 
 <template>
@@ -345,17 +360,8 @@ const handleCreateClick = () => {
         </h3>
         <!-- 필터 -->
         <div v-if="showFilters" class="flex gap-2 mt-3">
-          <select v-model="filterType" class="text-sm border border-gray-300 rounded-lg px-2 py-1">
-            <option value="">전체 유형</option>
-            <option value="TEAM_LESSON">팀수업</option>
-            <option value="OPEN_LESSON">오픈수업</option>
-          </select>
-          <select v-model="filterStatus" class="text-sm border border-gray-300 rounded-lg px-2 py-1">
-            <option value="">전체 상태</option>
-            <option value="OPEN">모집중</option>
-            <option value="CLOSED">마감</option>
-            <option value="CANCELLED">취소</option>
-          </select>
+          <UiSelectDropdown v-model="filterType" :options="lessonTypeOptions" placeholder="전체 유형" min-width="110px" />
+          <UiSelectDropdown v-model="filterStatus" :options="lessonStatusOptions" placeholder="전체 상태" min-width="100px" />
         </div>
       </div>
 
