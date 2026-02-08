@@ -105,18 +105,13 @@ export function useStaff() {
   const getStaffById = async (staffId: number): Promise<User> => {
     try {
       // userId로 검색 (결과가 배열로 반환됨)
-      const { data } = await api.get<PaginatedResponse<User>>('/api/v1/users', {
-        params: {
-          userId: staffId,
-        },
-      });
+      const { data } = await api.get<PaginatedResponse<User>>(`/api/v1/users/${staffId}`);
 
-      if (!data.items || data.items.length === 0) {
+      if (!data) {
         throw new Error('Staff not found');
       }
 
-      // 첫 번째 항목 반환 (userId로 검색하면 단일 결과)
-      return data.items[0];
+      return data;
     } catch (error) {
       console.error('Failed to get staff:', error);
       throw error;
@@ -167,15 +162,12 @@ export function useStaff() {
     }
   };
 
-  // 스텝 활성화 (API 엔드포인트 확인 필요)
-  const activateStaff = async (staffId: number): Promise<Staff> => {
+  // 스텝 활성화
+  const activateStaff = async (staffId: number): Promise<User> => {
     try {
-      // TODO: 활성화 API 엔드포인트 확인 필요
-      const { data } = await api.patch<Staff>(`/api/v1/users/${staffId}/activate`);
-      const index = staffList.value.findIndex((s) => s.id === staffId);
-      if (index !== -1) {
-        staffList.value[index] = data;
-      }
+      const { data } = await api.patch<User>(`/api/manager/users/${staffId}`, {
+        isActive: true,
+      });
       return data;
     } catch (error) {
       console.error('Failed to activate staff:', error);
@@ -183,15 +175,12 @@ export function useStaff() {
     }
   };
 
-  // 스텝 비활성화 (API 엔드포인트 확인 필요)
-  const deactivateStaff = async (staffId: number): Promise<Staff> => {
+  // 스텝 비활성화
+  const deactivateStaff = async (staffId: number): Promise<User> => {
     try {
-      // TODO: 비활성화 API 엔드포인트 확인 필요
-      const { data } = await api.patch<Staff>(`/api/v1/users/${staffId}/deactivate`);
-      const index = staffList.value.findIndex((s) => s.id === staffId);
-      if (index !== -1) {
-        staffList.value[index] = data;
-      }
+      const { data } = await api.patch<User>(`/api/manager/users/${staffId}`, {
+        isActive: false,
+      });
       return data;
     } catch (error) {
       console.error('Failed to deactivate staff:', error);

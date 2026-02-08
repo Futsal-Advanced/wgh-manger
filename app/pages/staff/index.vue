@@ -27,16 +27,18 @@ onMounted(async () => {
   await loadTeams();
 });
 
-// 탭 상태 (코치가 먼저)
-const activeTab = ref<'coach' | 'pending'>('coach');
+// 탭 상태
+const activeTab = ref<'coach' | 'pending' | 'inactive'>('coach');
 
-// 코치와 승인 대기 필터링
-const coachStaff = computed(() => staffList.value.filter((s) => s.role === 'COACH' || s.role === 'ADMIN'));
-const pendingStaff = computed(() => staffList.value.filter((s) => s.role === 'PENDING'));
+// 코치, 승인 대기, 비활성 필터링
+const coachStaff = computed(() => staffList.value.filter((s) => (s.role === 'COACH' || s.role === 'ADMIN') && s.isActive));
+const pendingStaff = computed(() => staffList.value.filter((s) => s.role === 'PENDING' && s.isActive));
+const inactiveStaff = computed(() => staffList.value.filter((s) => !s.isActive));
 
 const displayedStaff = computed(() => {
   if (activeTab.value === 'coach') return coachStaff.value;
-  return pendingStaff.value;
+  if (activeTab.value === 'pending') return pendingStaff.value;
+  return inactiveStaff.value;
 });
 
 // 날짜 포맷
@@ -120,7 +122,7 @@ const getTeamNames = (teamList: Staff['teams']) => {
           :class="activeTab === 'coach' ? 'border-primary-600 text-primary-600' : 'border-transparent text-gray-500 hover:text-gray-700'"
           @click="activeTab = 'coach'"
         >
-          코치 ({{ coachStaff.length }})
+          코칭스텝 ({{ coachStaff.length }})
         </button>
         <button
           class="px-6 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap"
@@ -128,6 +130,13 @@ const getTeamNames = (teamList: Staff['teams']) => {
           @click="activeTab = 'pending'"
         >
           승인 대기 ({{ pendingStaff.length }})
+        </button>
+        <button
+          class="px-6 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap"
+          :class="activeTab === 'inactive' ? 'border-gray-600 text-gray-600' : 'border-transparent text-gray-500 hover:text-gray-700'"
+          @click="activeTab = 'inactive'"
+        >
+          비활성 ({{ inactiveStaff.length }})
         </button>
       </div>
 
@@ -163,7 +172,8 @@ const getTeamNames = (teamList: Staff['teams']) => {
 
         <div v-if="displayedStaff.length === 0" class="p-8 text-center text-gray-500">
           <p v-if="activeTab === 'pending'">승인 대기 중인 스텝이 없습니다</p>
-          <p v-else>코치가 없습니다</p>
+          <p v-else-if="activeTab === 'inactive'">비활성 스텝이 없습니다</p>
+          <p v-else>코칭스텝이 없습니다</p>
         </div>
       </div>
     </div>

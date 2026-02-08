@@ -150,6 +150,39 @@ export function useMembers() {
   // 팀 미배정 회원
   const noTeamMembers = computed(() => members.value.filter((m) => !m.teamUsers?.length));
 
+  // 팀 회원 상태 변경 (PENDING, APPROVED, REJECTED, CANCELED)
+  const updateTeamUserStatus = async (teamUserId: number, status: string): Promise<TeamUser> => {
+    try {
+      const { data } = await api.patch<TeamUser>(`/api/team/member/${teamUserId}`, { status });
+      return data;
+    } catch (error) {
+      console.error('Failed to update team user status:', error);
+      throw error;
+    }
+  };
+
+  // 유저 활성화
+  const activateUser = async (userId: number): Promise<User> => {
+    try {
+      const { data } = await api.patch<User>(`/api/manager/users/${userId}`, { isActive: true });
+      return data;
+    } catch (error) {
+      console.error('Failed to activate user:', error);
+      throw error;
+    }
+  };
+
+  // 유저 비활성화
+  const deactivateUser = async (userId: number): Promise<User> => {
+    try {
+      const { data } = await api.patch<User>(`/api/manager/users/${userId}`, { isActive: false });
+      return data;
+    } catch (error) {
+      console.error('Failed to deactivate user:', error);
+      throw error;
+    }
+  };
+
   return {
     members: readonly(members),
     isLoading: readonly(isLoading),
@@ -165,5 +198,8 @@ export function useMembers() {
     createMember,
     assignMemberToTeam,
     getMemberCountByTeam,
+    updateTeamUserStatus,
+    activateUser,
+    deactivateUser,
   };
 }

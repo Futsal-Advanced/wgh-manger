@@ -233,6 +233,7 @@ const handleCreateMember = async () => {
                     </span>
                   </div>
                   <span class="font-medium text-gray-900">{{ member.name }}</span>
+                  <span v-if="!member.isActive" class="badge badge-gray">비활성</span>
                 </div>
               </td>
               <td class="px-4 py-3 hidden sm:table-cell">

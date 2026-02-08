@@ -6,7 +6,7 @@ const router = useRouter();
 const memberId = Number(route.params.id);
 
 const { isAdmin } = useAuth();
-const { getMemberById, updateMember, assignToTeam, grantMakeupTickets, getMemberTickets } = useMembers();
+const { getMemberById, updateMember, assignToTeam, grantMakeupTickets, getMemberTickets, updateTeamUserStatus, activateUser, deactivateUser } = useMembers();
 const { teams, branches, loadTeams, loadBranches, getBranchName } = useBranches();
 
 const member = ref<User | null>(null);
@@ -231,6 +231,60 @@ const formatDateTime = (dateStr: string) => {
     minute: '2-digit',
   });
 };
+
+// 팀 회원 상태 라벨
+const teamUserStatusLabels: Record<string, string> = {
+  PENDING: '대기',
+  APPROVED: '승인',
+  REJECTED: '거절',
+  CANCELED: '취소',
+};
+
+// 팀 회원 상태 변경
+const isUpdatingTeamStatus = ref(false);
+const handleUpdateTeamUserStatus = async (teamUserId: number, status: string) => {
+  if (isUpdatingTeamStatus.value) return;
+
+  const statusLabel = teamUserStatusLabels[status] || status;
+  if (!confirm(`팀 상태를 '${statusLabel}'(으)로 변경하시겠습니까?`)) return;
+
+  try {
+    isUpdatingTeamStatus.value = true;
+    await updateTeamUserStatus(teamUserId, status);
+    await refreshMemberData();
+    alert('팀 상태가 변경되었습니다.');
+  } catch (error) {
+    console.error('Failed to update team user status:', error);
+    alert('팀 상태 변경 중 오류가 발생했습니다.');
+  } finally {
+    isUpdatingTeamStatus.value = false;
+  }
+};
+
+// 계정 활성화/비활성화
+const isUpdatingActiveStatus = ref(false);
+const handleToggleActiveStatus = async () => {
+  if (!member.value || isUpdatingActiveStatus.value) return;
+
+  const action = member.value.isActive ? '비활성화' : '활성화';
+  if (!confirm(`${member.value.name}님의 계정을 ${action}하시겠습니까?`)) return;
+
+  try {
+    isUpdatingActiveStatus.value = true;
+    if (member.value.isActive) {
+      await deactivateUser(member.value.id);
+    } else {
+      await activateUser(member.value.id);
+    }
+    await refreshMemberData();
+    alert(`계정이 ${action}되었습니다.`);
+  } catch (error) {
+    console.error('Failed to toggle active status:', error);
+    alert(`${action} 처리 중 오류가 발생했습니다.`);
+  } finally {
+    isUpdatingActiveStatus.value = false;
+  }
+};
 </script>
 
 <template>
@@ -324,7 +378,7 @@ const formatDateTime = (dateStr: string) => {
           <div v-if="member.teamUsers && member.teamUsers.length > 0" class="divide-y divide-gray-100">
             <div v-for="teamUser in member.teamUsers" :key="teamUser.id" class="p-4">
               <div class="flex items-center justify-between">
-                <div>
+                <div class="flex-1">
                   <div class="flex items-center gap-2">
                     <p class="font-medium text-gray-900">{{ teamUser.teamName }}</p>
                     <span class="text-sm text-gray-500">{{ teamUser.branchName }}</span>
@@ -333,16 +387,29 @@ const formatDateTime = (dateStr: string) => {
                       :class="{
                         'badge-green': teamUser.status === 'APPROVED',
                         'badge-yellow': teamUser.status === 'PENDING',
-                        'badge-red': teamUser.status === 'REJECTED',
+                        'badge-red': teamUser.status === 'REJECTED' || teamUser.status === 'CANCELED',
                       }"
                     >
-                      {{ teamUser.status === 'APPROVED' ? '승인' : teamUser.status === 'PENDING' ? '대기' : '거절' }}
+                      {{ teamUserStatusLabels[teamUser.status] || teamUser.status }}
                     </span>
                   </div>
                   <p class="text-sm text-gray-500 mt-1">
                     등번호 {{ teamUser.uniformNumber ?? '-' }} · {{ teamUser.position ? positionLabels[teamUser.position] : '-' }}
                   </p>
                   <p class="text-xs text-gray-400 mt-1">가입일: {{ formatDate(teamUser.joinedAt) }}</p>
+                </div>
+                <div class="flex gap-1 ml-4">
+                  <select
+                    :value="teamUser.status"
+                    :disabled="isUpdatingTeamStatus"
+                    class="text-sm px-2 py-1 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                    @change="handleUpdateTeamUserStatus(teamUser.id, ($event.target as HTMLSelectElement).value)"
+                  >
+                    <option value="PENDING">대기</option>
+                    <option value="APPROVED">승인</option>
+                    <option value="REJECTED">거절</option>
+                    <option value="CANCELED">취소</option>
+                  </select>
                 </div>
               </div>
             </div>
@@ -398,7 +465,29 @@ const formatDateTime = (dateStr: string) => {
               <span class="text-gray-600">카카오 ID</span>
               <span class="text-gray-900">{{ member.kakaoId }}</span>
             </div>
+            <div class="flex items-center justify-between">
+              <span class="text-gray-600">계정 상태</span>
+              <span class="badge" :class="member.isActive ? 'badge-green' : 'badge-gray'">
+                {{ member.isActive ? '활성' : '비활성' }}
+              </span>
+            </div>
           </div>
+        </div>
+
+        <!-- 계정 상태 관리 -->
+        <div class="card p-6">
+          <h2 class="font-semibold text-gray-900 mb-4">계정 상태 관리</h2>
+          <button
+            class="btn w-full"
+            :class="member.isActive ? 'btn-outline text-red-600 border-red-300 hover:bg-red-50' : 'btn-primary'"
+            :disabled="isUpdatingActiveStatus"
+            @click="handleToggleActiveStatus"
+          >
+            {{ isUpdatingActiveStatus ? '처리 중...' : (member.isActive ? '비활성화' : '활성화') }}
+          </button>
+          <p class="text-xs text-gray-500 mt-2">
+            계정을 비활성화하면 로그인이 제한됩니다.
+          </p>
         </div>
 
         <!-- 빠른 액션 -->

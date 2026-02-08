@@ -31,7 +31,6 @@ onMounted(async () => {
   try {
     await loadTeams();
 
-    // GET /api/v1/users API로 스텝 정보 조회
     staffMember.value = await getStaffById(staffId);
 
     // 편집 폼 초기화 (teamUsers 사용)
@@ -121,7 +120,6 @@ const handleSaveRole = async () => {
     if (editForm.value.role !== staffMember.value.role) {
       await updateStaffRole(staffId, editForm.value.role);
 
-      // 스태프 정보 새로고침 (GET /api/v1/users API로 조회)
       staffMember.value = await getStaffById(staffId);
     }
 
@@ -180,7 +178,6 @@ const handleSaveTeams = async () => {
       }
     }
 
-    // 스태프 정보 새로고침 (GET /api/v1/users API로 조회)
     staffMember.value = await getStaffById(staffId);
 
     // 편집 폼도 업데이트
@@ -211,7 +208,6 @@ const handleToggleStatus = async () => {
       await activateStaff(staffId);
     }
 
-    // 스태프 정보 새로고침 (GET /api/v1/users API로 조회)
     staffMember.value = await getStaffById(staffId);
     alert(`${action}되었습니다.`);
   } catch (error) {
@@ -318,8 +314,8 @@ const handleToggleStatus = async () => {
         </div>
       </div>
 
-      <!-- 권한 관리 -->
-      <div class="space-y-6">
+      <!-- 권한 관리 (ADMIN 전용) -->
+      <div v-if="isAdmin" class="space-y-6">
         <!-- Role 수정 -->
         <div class="card p-6">
           <div class="flex items-center justify-between mb-4">
