@@ -2,7 +2,7 @@
 import type { Position } from '~/types';
 
 const { isAdmin } = useAuth();
-const { teams, loadTeams, getTeamName } = useBranches();
+const { teams, loadTeams, getTeamName, getBranchName } = useBranches();
 const { members, loadMembers, pageInfo, isLoading, createMember } = useMembers();
 
 // 필터 상태
@@ -14,7 +14,7 @@ const filterNoTeam = ref(false);
 // 팀 옵션
 const teamOptions = computed(() => [
   { value: null, label: '전체 팀' },
-  ...teams.value.map((t) => ({ value: t.id, label: t.name })),
+  ...teams.value.map((t) => ({ value: t.id, label: `${getBranchName(t.branchId || 0)} - ${t.name}` })),
 ]);
 
 // 포지션 옵션
@@ -85,7 +85,7 @@ const filteredMembers = computed(() => {
 
   // 팀 미배정 필터
   if (filterNoTeam.value) {
-    result = result.filter((m) => !m.teamId);
+    result = result.filter((m) => !m.teamUsers || m.teamUsers.length === 0);
   }
 
   return result;
@@ -174,7 +174,7 @@ const handleCreateMember = async () => {
 
         <!-- 필터들 -->
         <div class="flex flex-wrap gap-2">
-          <UiSelectDropdown v-model="filterTeamId" :options="teamOptions" placeholder="전체 팀" min-width="120px" />
+          <UiSelectDropdown v-model="filterTeamId" :options="teamOptions" placeholder="전체 팀" min-width="180px" />
           <UiSelectDropdown v-model="filterPosition" :options="positionOptions" placeholder="전체 포지션" min-width="130px" />
 
           <label class="flex items-center gap-2 text-sm text-gray-700 px-3 py-2 border border-gray-300 rounded-lg cursor-pointer hover:bg-gray-50">
