@@ -271,7 +271,6 @@ export interface LessonCreateRequest {
   status: LessonStatus;
   teamId?: number;
   capacity?: number;
-  openAt?: string;
 }
 
 // 출석 상태

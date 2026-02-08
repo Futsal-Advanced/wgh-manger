@@ -37,6 +37,93 @@ const lessonForm = ref<LessonCreateRequest>({
   status: 'OPEN',
 });
 
+// 반복 생성 옵션
+const repeatEnabled = ref(false);
+const repeatDOW = ref<number>(0); // 0: 일요일, 1: 월요일, ... 6: 토요일
+
+// 요일 라벨
+const dowLabels: Record<number, string> = {
+  0: '일요일',
+  1: '월요일',
+  2: '화요일',
+  3: '수요일',
+  4: '목요일',
+  5: '금요일',
+  6: '토요일',
+};
+
+// 선택된 팀 정보
+const selectedTeam = computed(() => {
+  if (!lessonForm.value.teamId) return null;
+  return teams.value.find((t) => t.id === lessonForm.value.teamId) || null;
+});
+
+// 팀 선택 시 기본 시간 및 요일 설정
+watch(
+  () => lessonForm.value.teamId,
+  (teamId) => {
+    if (!teamId || lessonForm.value.type !== 'TEAM_LESSON') return;
+
+    const team = teams.value.find((t) => t.id === teamId);
+    if (!team) return;
+
+    // 기본 시간 설정
+    if (team.defaultStartAt && team.defaultEndAt) {
+      // 현재 선택된 날짜 또는 오늘 날짜 사용
+      const baseDate = lessonForm.value.startAt ? lessonForm.value.startAt.split('T')[0] : new Date().toISOString().split('T')[0];
+      lessonForm.value.startAt = `${baseDate}T${team.defaultStartAt}`;
+      lessonForm.value.endAt = `${baseDate}T${team.defaultEndAt}`;
+    }
+
+    // 기본 요일 설정 및 반복 활성화
+    if (team.defaultDOW !== undefined && team.defaultDOW !== null) {
+      repeatDOW.value = team.defaultDOW;
+      repeatEnabled.value = true;
+    } else {
+      repeatEnabled.value = false;
+    }
+  },
+);
+
+// 수업 타입 변경 시 반복 옵션 초기화
+watch(
+  () => lessonForm.value.type,
+  (type) => {
+    if (type === 'TEAM_LESSON') {
+      // 팀 수업: 팀이 선택되어 있으면 반복 활성화
+      if (selectedTeam.value?.defaultDOW !== undefined) {
+        repeatEnabled.value = true;
+        repeatDOW.value = selectedTeam.value.defaultDOW;
+      }
+    } else {
+      // 오픈 수업: 기본 비활성화
+      repeatEnabled.value = false;
+      repeatDOW.value = 0;
+    }
+  },
+);
+
+// 현재 월의 특정 요일에 해당하는 모든 날짜 구하기
+const getDatesForDOWInMonth = (year: number, month: number, dow: number): Date[] => {
+  const dates: Date[] = [];
+  const firstDay = new Date(year, month, 1);
+  const lastDay = new Date(year, month + 1, 0);
+
+  // 첫 번째 해당 요일 찾기
+  let current = new Date(firstDay);
+  while (current.getDay() !== dow) {
+    current.setDate(current.getDate() + 1);
+  }
+
+  // 해당 월의 모든 해당 요일 수집
+  while (current <= lastDay) {
+    dates.push(new Date(current));
+    current.setDate(current.getDate() + 7);
+  }
+
+  return dates;
+};
+
 // 권한 체크 및 데이터 로드
 onMounted(async () => {
   if (!isStaff.value) {
@@ -158,6 +245,8 @@ const openCreateModal = () => {
     endAt: '',
     status: 'OPEN',
   };
+  repeatEnabled.value = false;
+  repeatDOW.value = 0;
   showCreateModal.value = true;
 };
 
@@ -198,10 +287,47 @@ const handleCreateLesson = async () => {
       return;
     }
 
-    await createLesson(lessonForm.value);
-    showCreateModal.value = false;
-    await loadLessonsWithFilters();
-    alert('수업이 생성되었습니다.');
+    // 반복 생성이 활성화된 경우
+    if (repeatEnabled.value && lessonForm.value.startAt) {
+      const startDate = new Date(lessonForm.value.startAt);
+      const year = startDate.getFullYear();
+      const month = startDate.getMonth();
+
+      // 시작 시간과 종료 시간에서 시간 부분만 추출
+      const startTime = lessonForm.value.startAt.split('T')[1] || '00:00';
+      const endTime = lessonForm.value.endAt.split('T')[1] || '00:00';
+
+      // 해당 월의 모든 해당 요일 날짜 가져오기
+      const dates = getDatesForDOWInMonth(year, month, repeatDOW.value);
+
+      // 각 날짜에 대해 수업 생성
+      let createdCount = 0;
+      for (const date of dates) {
+        const dateStr = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+        const lessonData: LessonCreateRequest = {
+          ...lessonForm.value,
+          startAt: `${dateStr}T${startTime}`,
+          endAt: `${dateStr}T${endTime}`,
+        };
+
+        try {
+          await createLesson(lessonData);
+          createdCount++;
+        } catch (error) {
+          console.error(`Failed to create lesson for ${dateStr}:`, error);
+        }
+      }
+
+      showCreateModal.value = false;
+      await loadLessonsWithFilters();
+      alert(`${createdCount}개의 수업이 생성되었습니다.`);
+    } else {
+      // 단일 수업 생성
+      await createLesson(lessonForm.value);
+      showCreateModal.value = false;
+      await loadLessonsWithFilters();
+      alert('수업이 생성되었습니다.');
+    }
   } catch (error) {
     console.error('Failed to create lesson:', error);
     alert('수업 생성 중 오류가 발생했습니다.');
@@ -588,7 +714,10 @@ const resetFilters = () => {
                     <IconBase name="edit" class="w-4 h-4 mr-1" />
                     수정
                   </button>
-                  <button class="btn btn-outline flex items-center justify-center text-red-600 border-red-300 hover:bg-red-50" @click="handleDeleteLesson()">
+                  <button
+                    class="btn btn-outline flex items-center justify-center text-red-600 border-red-300 hover:bg-red-50"
+                    @click="handleDeleteLesson()"
+                  >
                     <IconBase name="trash" class="w-4 h-4" />
                   </button>
                 </div>
@@ -765,14 +894,37 @@ const resetFilters = () => {
             />
           </div>
 
-          <div v-if="lessonForm.type === 'OPEN_LESSON'">
-            <label class="block text-sm font-medium text-gray-700 mb-1"> 모집 시작 시간 </label>
-            <input
-              v-model="lessonForm.openAt"
-              type="datetime-local"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-            />
-            <p class="text-xs text-gray-500 mt-1">비워두면 즉시 모집 시작</p>
+          <!-- 팀 수업: 반복 생성 옵션 -->
+          <div
+            v-if="lessonForm.type === 'TEAM_LESSON' && selectedTeam?.defaultDOW !== null && selectedTeam?.defaultDOW !== undefined"
+            class="p-3 bg-gray-50 rounded-lg"
+          >
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input v-model="repeatEnabled" type="checkbox" class="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500" />
+              <span class="text-sm font-medium text-gray-700"> {{ new Date().getMonth() + 1 }}월 매주 {{ dowLabels[repeatDOW] }} 반복 생성 </span>
+            </label>
+            <p v-if="repeatEnabled" class="text-xs text-gray-500 mt-2">
+              {{ getDatesForDOWInMonth(new Date().getFullYear(), new Date().getMonth(), repeatDOW).length }}개의 수업이 생성됩니다
+            </p>
+          </div>
+
+          <!-- 오픈 수업: 반복 생성 옵션 -->
+          <div v-if="lessonForm.type === 'OPEN_LESSON'" class="p-3 bg-gray-50 rounded-lg">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input v-model="repeatEnabled" type="checkbox" class="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500" />
+              <span class="text-sm font-medium text-gray-700"> {{ new Date().getMonth() + 1 }}월 매주 반복 생성 </span>
+            </label>
+            <div v-if="repeatEnabled" class="mt-2">
+              <select
+                v-model="repeatDOW"
+                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent text-sm"
+              >
+                <option v-for="(label, dow) in dowLabels" :key="dow" :value="Number(dow)">{{ label }}</option>
+              </select>
+              <p class="text-xs text-gray-500 mt-2">
+                {{ getDatesForDOWInMonth(new Date().getFullYear(), new Date().getMonth(), repeatDOW).length }}개의 수업이 생성됩니다
+              </p>
+            </div>
           </div>
         </div>
 
@@ -782,7 +934,7 @@ const resetFilters = () => {
             :disabled="!lessonForm.title || !lessonForm.startAt || !lessonForm.endAt || isSaving"
             @click="handleCreateLesson"
           >
-            {{ isSaving ? '생성 중...' : '생성' }}
+            {{ isSaving ? '생성 중...' : repeatEnabled ? '반복 생성' : '생성' }}
           </button>
           <button class="btn btn-outline flex-1" :disabled="isSaving" @click="showCreateModal = false">취소</button>
         </div>
@@ -853,16 +1005,6 @@ const resetFilters = () => {
               type="datetime-local"
               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
             />
-          </div>
-
-          <div v-if="lessonForm.type === 'OPEN_LESSON'">
-            <label class="block text-sm font-medium text-gray-700 mb-1"> 모집 시작 시간 </label>
-            <input
-              v-model="lessonForm.openAt"
-              type="datetime-local"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-            />
-            <p class="text-xs text-gray-500 mt-1">비워두면 즉시 모집 시작</p>
           </div>
 
           <div>
