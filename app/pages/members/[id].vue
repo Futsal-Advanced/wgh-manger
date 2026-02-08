@@ -264,7 +264,7 @@ const formatDateTime = (dateStr: string) => {
               </div>
               <p class="text-gray-500 mt-1">ID: {{ member.id }}</p>
             </div>
-            <button class="btn btn-outline" @click="toggleEdit">
+            <button class="btn btn-outline flex items-center" @click="toggleEdit">
               <IconBase :name="isEditing ? 'x' : 'edit'" class="w-4 h-4 mr-1" />
               {{ isEditing ? '취소' : '수정' }}
             </button>
@@ -405,15 +405,15 @@ const formatDateTime = (dateStr: string) => {
         <div class="card p-6">
           <h2 class="font-semibold text-gray-900 mb-4">빠른 액션</h2>
           <div class="space-y-2">
-            <button class="btn btn-outline w-full justify-start" @click="isEditing = true">
+            <button class="btn btn-outline w-full flex items-center justify-start" @click="isEditing = true">
               <IconBase name="edit" class="w-4 h-4 mr-2" />
               정보 수정
             </button>
-            <button class="btn btn-outline w-full justify-start" @click="showTeamAssignModal = true">
+            <button class="btn btn-outline w-full flex items-center justify-start" @click="showTeamAssignModal = true">
               <IconBase name="users" class="w-4 h-4 mr-2" />
               팀 배정
             </button>
-            <button class="btn btn-outline w-full justify-start" @click="showTicketGrantModal = true">
+            <button class="btn btn-outline w-full flex items-center justify-start" @click="showTicketGrantModal = true">
               <IconBase name="calendar" class="w-4 h-4 mr-2" />
               보강권 지급
             </button>

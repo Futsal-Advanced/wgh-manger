@@ -103,12 +103,10 @@ const getTeamNames = (teamList: Staff['teams']) => {
         <div class="sm:w-48">
           <select
             v-model="searchTeamId"
-            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent h-[44px]"
           >
             <option :value="null">전체 팀</option>
-            <option v-for="team in teams" :key="team.id" :value="team.id">
-              {{ getBranchName(team.branchId || 0) }} - {{ team.name }}
-            </option>
+            <option v-for="team in teams" :key="team.id" :value="team.id">{{ getBranchName(team.branchId || 0) }} - {{ team.name }}</option>
           </select>
         </div>
       </div>
