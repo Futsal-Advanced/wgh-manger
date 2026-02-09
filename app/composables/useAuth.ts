@@ -1,4 +1,5 @@
 import type { User, UserRole, KakaoAuthResponse, OnboardingData } from '~/types';
+import { resetApiAuthState } from './useApi';
 
 const user = ref<User | null>(null);
 const isLoading = ref(false);
@@ -22,6 +23,8 @@ export function useAuth() {
     if (import.meta.client) {
       localStorage.setItem('wgh_access_token', accessToken);
       localStorage.setItem('wgh_refresh_token', refreshToken);
+      // API 인증 상태 초기화 (401 리다이렉트 플래그 리셋)
+      resetApiAuthState();
     }
   };
 
