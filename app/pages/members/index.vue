@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Position } from '~/types';
+import { isApiErrorHandled } from '~/composables/useApi';
 
 const { isAdmin } = useAuth();
 const { teams, loadTeams, getTeamName, getBranchName } = useBranches();
@@ -139,7 +140,7 @@ const handleCreateMember = async () => {
     alert('회원이 추가되었습니다.');
   } catch (error) {
     console.error('Failed to create member:', error);
-    alert('회원 추가 중 오류가 발생했습니다.');
+    if (!isApiErrorHandled(error)) alert('회원 추가 중 오류가 발생했습니다.');
   } finally {
     isSaving.value = false;
   }

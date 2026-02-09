@@ -1,9 +1,12 @@
-import axios, { type AxiosInstance, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
+import axios, { type AxiosInstance, type AxiosResponse, type InternalAxiosRequestConfig, type AxiosError } from 'axios';
 import type { ApiResponse } from '~/types';
 
 let apiInstance: AxiosInstance | null = null;
 let isRedirectingToLogin = false;
 let abortController: AbortController | null = null;
+
+// 에러가 이미 처리되었는지 확인하는 심볼
+const HANDLED_ERROR_KEY = '__apiErrorHandled__';
 
 // 새로운 AbortController 생성
 const createAbortController = () => {
@@ -17,6 +20,14 @@ const cancelAllPendingRequests = () => {
     abortController.abort();
     abortController = null;
   }
+};
+
+// 에러를 처리됨으로 마킹
+const markErrorAsHandled = (error: unknown) => {
+  if (error && typeof error === 'object') {
+    (error as Record<string, boolean>)[HANDLED_ERROR_KEY] = true;
+  }
+  return error;
 };
 
 export function useApi() {
@@ -73,9 +84,9 @@ export function useApi() {
         return response;
       },
       (error) => {
-        // 요청이 취소된 경우 무시
+        // 요청이 취소된 경우 (처리됨으로 마킹)
         if (axios.isCancel(error) || error.name === 'CanceledError') {
-          return Promise.reject(error);
+          return Promise.reject(markErrorAsHandled(error));
         }
 
         // 401 Unauthorized - 인증 만료
@@ -97,7 +108,8 @@ export function useApi() {
             // 로그인 페이지로 이동
             window.location.href = '/login';
           }
-          return Promise.reject(error);
+          // 401 에러는 처리됨으로 마킹
+          return Promise.reject(markErrorAsHandled(error));
         }
 
         return Promise.reject(error);
@@ -114,4 +126,10 @@ export function useApi() {
 export function resetApiAuthState() {
   isRedirectingToLogin = false;
   createAbortController();
+}
+
+// 에러가 이미 처리되었는지 확인 (컴포넌트에서 사용)
+export function isApiErrorHandled(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  return (error as Record<string, boolean>)[HANDLED_ERROR_KEY] === true;
 }

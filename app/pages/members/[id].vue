@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Position, User, MakeupTicketGrantRequest, MakeupTicketItem, MakeupTicketUpdateRequest, PageInfo } from '~/types';
+import { isApiErrorHandled } from '~/composables/useApi';
 
 const route = useRoute();
 const router = useRouter();
@@ -203,7 +204,7 @@ const handleSave = async () => {
     alert('회원 정보가 수정되었습니다.');
   } catch (error) {
     console.error('Failed to update member:', error);
-    alert('수정 중 오류가 발생했습니다.');
+    if (!isApiErrorHandled(error)) alert('수정 중 오류가 발생했습니다.');
   } finally {
     isSaving.value = false;
   }
@@ -227,7 +228,7 @@ const handleAssignTeam = async () => {
     await refreshMemberData();
   } catch (error) {
     console.error('Failed to assign team:', error);
-    alert('팀 배정 중 오류가 발생했습니다.');
+    if (!isApiErrorHandled(error)) alert('팀 배정 중 오류가 발생했습니다.');
   } finally {
     isAssigning.value = false;
   }
@@ -258,7 +259,7 @@ const handleGrantTickets = async () => {
     alert('보강권 지급이 완료되었습니다.');
   } catch (error) {
     console.error('Failed to grant tickets:', error);
-    alert('보강권 지급 중 오류가 발생했습니다.');
+    if (!isApiErrorHandled(error)) alert('보강권 지급 중 오류가 발생했습니다.');
   } finally {
     isGranting.value = false;
   }
@@ -296,7 +297,7 @@ const handleUpdateTicket = async () => {
     alert('보강권이 수정되었습니다.');
   } catch (error) {
     console.error('Failed to update ticket:', error);
-    alert('보강권 수정 중 오류가 발생했습니다.');
+    if (!isApiErrorHandled(error)) alert('보강권 수정 중 오류가 발생했습니다.');
   } finally {
     isUpdatingTicket.value = false;
   }
@@ -317,7 +318,7 @@ const handleDeleteTicket = async (ticketId: number) => {
     alert('보강권이 삭제되었습니다.');
   } catch (error) {
     console.error('Failed to delete ticket:', error);
-    alert('보강권 삭제 중 오류가 발생했습니다.');
+    if (!isApiErrorHandled(error)) alert('보강권 삭제 중 오류가 발생했습니다.');
   } finally {
     isDeletingTicket.value = false;
   }
@@ -365,7 +366,7 @@ const handleUpdateTeamUserStatus = async (teamUserId: number, status: string) =>
     alert('팀 상태가 변경되었습니다.');
   } catch (error) {
     console.error('Failed to update team user status:', error);
-    alert('팀 상태 변경 중 오류가 발생했습니다.');
+    if (!isApiErrorHandled(error)) alert('팀 상태 변경 중 오류가 발생했습니다.');
   } finally {
     isUpdatingTeamStatus.value = false;
   }
@@ -390,7 +391,7 @@ const handleToggleActiveStatus = async () => {
     alert(`계정이 ${action}되었습니다.`);
   } catch (error) {
     console.error('Failed to toggle active status:', error);
-    alert(`${action} 처리 중 오류가 발생했습니다.`);
+    if (!isApiErrorHandled(error)) alert(`${action} 처리 중 오류가 발생했습니다.`);
   } finally {
     isUpdatingActiveStatus.value = false;
   }

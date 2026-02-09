@@ -1,4 +1,13 @@
-import type { User, Position, PaginatedResponse, PageInfo, TeamUser, MakeupTicketGrantRequest, MakeupTicketItem, MakeupTicketUpdateRequest } from '~/types';
+import type {
+  User,
+  Position,
+  PaginatedResponse,
+  PageInfo,
+  TeamUser,
+  MakeupTicketGrantRequest,
+  MakeupTicketItem,
+  MakeupTicketUpdateRequest,
+} from '~/types';
 
 interface MemberSearchParams {
   userId?: number;
@@ -61,7 +70,7 @@ export function useMembers() {
   // 회원 정보 수정 (관리자용)
   const updateMember = async (userId: number, updateData: Partial<User>): Promise<User> => {
     try {
-      const { data } = await api.patch<User>(`/api/v1/users/${userId}`, updateData);
+      const { data } = await api.patch<User>(`/api/manager/users/${userId}`, updateData);
       // 로컬 목록 업데이트
       const index = members.value.findIndex((m) => m.id === userId);
       if (index !== -1) {

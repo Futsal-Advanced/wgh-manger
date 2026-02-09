@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { UserRole, User } from '~/types';
+import { isApiErrorHandled } from '~/composables/useApi';
 
 const route = useRoute();
 const router = useRouter();
@@ -38,8 +39,10 @@ onMounted(async () => {
     editForm.value.teamIds = staffMember.value.teamUsers?.map((t) => t.teamId) || [];
   } catch (error) {
     console.error('Failed to load staff:', error);
-    alert('스텝 정보를 불러오는데 실패했습니다.');
-    await router.push('/staff');
+    if (!isApiErrorHandled(error)) {
+      alert('스텝 정보를 불러오는데 실패했습니다.');
+      await router.push('/staff');
+    }
   } finally {
     isLoading.value = false;
   }
@@ -133,7 +136,7 @@ const handleSaveRole = async () => {
     isEditRoleMode.value = false;
     alert('역할이 저장되었습니다.');
   } catch (error) {
-    alert('역할 저장 중 오류가 발생했습니다.');
+    if (!isApiErrorHandled(error)) alert('역할 저장 중 오류가 발생했습니다.');
   } finally {
     isSaving.value = false;
   }
@@ -169,7 +172,7 @@ const handleSaveTeams = async () => {
         await assignCoachToTeam(staffId, teamId);
       } catch (error) {
         console.error(`Failed to assign team ${teamId}:`, error);
-        alert(`팀 배정 중 오류가 발생했습니다. (팀 ID: ${teamId})`);
+        if (!isApiErrorHandled(error)) alert(`팀 배정 중 오류가 발생했습니다. (팀 ID: ${teamId})`);
         return;
       }
     }
@@ -180,7 +183,7 @@ const handleSaveTeams = async () => {
         await removeCoachFromTeam(staffId, teamId);
       } catch (error) {
         console.error(`Failed to remove team ${teamId}:`, error);
-        alert(`팀 제거 중 오류가 발생했습니다. (팀 ID: ${teamId})`);
+        if (!isApiErrorHandled(error)) alert(`팀 제거 중 오류가 발생했습니다. (팀 ID: ${teamId})`);
         return;
       }
     }
@@ -194,7 +197,7 @@ const handleSaveTeams = async () => {
     alert('팀 배정이 저장되었습니다.');
   } catch (error) {
     console.error('팀 배정 저장 실패:', error);
-    alert('팀 배정 저장 중 오류가 발생했습니다.');
+    if (!isApiErrorHandled(error)) alert('팀 배정 저장 중 오류가 발생했습니다.');
   } finally {
     isSaving.value = false;
   }
@@ -218,7 +221,7 @@ const handleToggleStatus = async () => {
     staffMember.value = await getStaffById(staffId);
     alert(`${action}되었습니다.`);
   } catch (error) {
-    alert(`${action} 처리 중 오류가 발생했습니다.`);
+    if (!isApiErrorHandled(error)) alert(`${action} 처리 중 오류가 발생했습니다.`);
   } finally {
     isSaving.value = false;
   }
