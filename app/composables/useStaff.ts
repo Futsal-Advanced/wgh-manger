@@ -41,7 +41,7 @@ export function useStaff() {
           name: coachStaff.userName,
           role: coachStaff.role,
           teams: coachStaff.teams,
-          isActive: coachStaff.teams.some((t) => t.isActive),
+          isActive: coachStaff.isActive,
           createdAt: coachStaff.teams[0]?.joinedAt || new Date().toISOString(),
         }));
 

@@ -224,6 +224,7 @@ export interface CoachStaff {
   uniformNumber?: number;
   position?: Position;
   teams: CoachTeamInfo[];
+  isActive: boolean;
 }
 
 // 코칭스텝
