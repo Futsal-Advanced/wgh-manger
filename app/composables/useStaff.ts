@@ -141,8 +141,9 @@ export function useStaff() {
   const assignCoachToTeam = async (userId: number, teamId: number) => {
     try {
       const { data } = await api.post('/api/team/member/coach', { teamId }, { params: { userId } });
-      // 팀 목록 갱신
+      // 팀 목록 및 스텝 목록 갱신
       queryClient.invalidateQueries({ queryKey: ['teams'] });
+      queryClient.invalidateQueries({ queryKey: ['staff'] });
       return data;
     } catch (error) {
       console.error('Failed to assign coach to team:', error);
@@ -153,9 +154,10 @@ export function useStaff() {
   // 팀에서 코치 제거
   const removeCoachFromTeam = async (userId: number, teamId: number) => {
     try {
-      await api.delete('/api/team/member/coach', { params: { userId, teamId } });
-      // 팀 목록 갱신
+      await api.delete(`/api/team/member/coach/${teamId}`, { params: { userId } });
+      // 팀 목록 및 스텝 목록 갱신
       queryClient.invalidateQueries({ queryKey: ['teams'] });
+      queryClient.invalidateQueries({ queryKey: ['staff'] });
     } catch (error) {
       console.error('Failed to remove coach from team:', error);
       throw error;
