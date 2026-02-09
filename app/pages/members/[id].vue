@@ -15,6 +15,7 @@ const isEditing = ref(false);
 const editForm = ref({
   uniformNumber: 0,
   position: '' as Position | '',
+  createdAt: '',
 });
 
 // 팀 배정 모달
@@ -74,6 +75,7 @@ onMounted(async () => {
     editForm.value = {
       uniformNumber: member.value.uniformNumber || 0,
       position: member.value.position || '',
+      createdAt: member.value.createdAt ? member.value.createdAt.slice(0, 10) : '',
     };
 
     // 보강권 만료일 기본값 (1개월 후)
@@ -165,6 +167,7 @@ const toggleEdit = () => {
     editForm.value = {
       uniformNumber: member.value.uniformNumber || 0,
       position: member.value.position || '',
+      createdAt: member.value.createdAt ? member.value.createdAt.slice(0, 10) : '',
     };
   }
   isEditing.value = !isEditing.value;
@@ -184,6 +187,11 @@ const handleSave = async () => {
     }
     if (editForm.value.position && editForm.value.position !== member.value.position) {
       updateData.position = editForm.value.position;
+    }
+    // 가입일 변경 체크
+    const currentCreatedAt = member.value.createdAt ? member.value.createdAt.slice(0, 10) : '';
+    if (editForm.value.createdAt && editForm.value.createdAt !== currentCreatedAt) {
+      updateData.createdAt = editForm.value.createdAt + 'T00:00:00';
     }
 
     await updateMember(member.value.id, updateData);
@@ -427,7 +435,7 @@ const handleToggleActiveStatus = async () => {
           </div>
 
           <!-- 읽기 모드 -->
-          <div v-if="!isEditing" class="grid sm:grid-cols-2 gap-4 mt-6 pt-6 border-t border-gray-100">
+          <div v-if="!isEditing" class="grid sm:grid-cols-3 gap-4 mt-6 pt-6 border-t border-gray-100">
             <div>
               <p class="text-sm text-gray-500">등번호</p>
               <p class="font-medium text-gray-900 mt-1">{{ member.uniformNumber ?? '-' }}</p>
@@ -438,24 +446,38 @@ const handleToggleActiveStatus = async () => {
                 {{ member.position ? positionLabels[member.position] : '-' }}
               </p>
             </div>
+            <div>
+              <p class="text-sm text-gray-500">가입일</p>
+              <p class="font-medium text-gray-900 mt-1">{{ member.createdAt ? formatDate(member.createdAt) : '-' }}</p>
+            </div>
           </div>
 
           <!-- 수정 모드 -->
           <div v-else class="space-y-4 mt-6 pt-6 border-t border-gray-100">
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">등번호</label>
-              <input
-                v-model.number="editForm.uniformNumber"
-                type="number"
-                min="0"
-                max="99"
-                class="w-full px-3 py-2 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                placeholder="등번호"
-              />
+            <div class="grid sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">등번호</label>
+                <input
+                  v-model.number="editForm.uniformNumber"
+                  type="number"
+                  min="0"
+                  max="99"
+                  class="w-full px-3 py-2 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                  placeholder="등번호"
+                />
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">포지션</label>
+                <UiSelectDropdown v-model="editForm.position" :options="positionOptions" placeholder="선택 안 함" min-width="100%" />
+              </div>
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">포지션</label>
-              <UiSelectDropdown v-model="editForm.position" :options="positionOptions" placeholder="선택 안 함" min-width="100%" />
+              <label class="block text-sm font-medium text-gray-700 mb-1">가입일</label>
+              <input
+                v-model="editForm.createdAt"
+                type="date"
+                class="w-full px-3 py-2 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              />
             </div>
             <button class="btn btn-primary w-full" :disabled="isSaving" @click="handleSave">
               {{ isSaving ? '저장 중...' : '저장' }}
