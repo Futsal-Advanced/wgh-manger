@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import type { Position, User, MakeupTicketGrantRequest, MakeupTicketItem, PageInfo } from '~/types';
+import type { Position, User, MakeupTicketGrantRequest, MakeupTicketItem, MakeupTicketUpdateRequest, PageInfo } from '~/types';
 
 const route = useRoute();
 const router = useRouter();
 const memberId = Number(route.params.id);
 
 const { isAdmin } = useAuth();
-const { getMemberById, updateMember, assignToTeam, grantMakeupTickets, getMemberTickets, updateTeamUserStatus, activateUser, deactivateUser } = useMembers();
+const { getMemberById, updateMember, assignToTeam, grantMakeupTickets, getMemberTickets, updateTicket, deleteTicket, updateTeamUserStatus, activateUser, deactivateUser } = useMembers();
 const { teams, branches, loadTeams, loadBranches, getBranchName } = useBranches();
 
 const member = ref<User | null>(null);
@@ -37,6 +37,18 @@ const ticketGrantForm = ref<MakeupTicketGrantRequest>({
 const tickets = ref<MakeupTicketItem[]>([]);
 const ticketsPageInfo = ref<PageInfo>({ page: 0, size: 20, hasNext: false });
 const isLoadingTickets = ref(false);
+
+// 보강권 수정 모달
+const showTicketEditModal = ref(false);
+const ticketEditForm = ref<MakeupTicketUpdateRequest>({
+  id: 0,
+  userId: memberId,
+  count: 1,
+  expiredAt: '',
+  source: 'ADMIN',
+});
+const isUpdatingTicket = ref(false);
+const isDeletingTicket = ref(false);
 
 // 권한 체크 및 데이터 로드
 onMounted(async () => {
@@ -235,6 +247,65 @@ const handleGrantTickets = async () => {
     alert('보강권 지급 중 오류가 발생했습니다.');
   } finally {
     isGranting.value = false;
+  }
+};
+
+// 보강권 수정 모달 열기
+const openTicketEditModal = (ticket: MakeupTicketItem) => {
+  ticketEditForm.value = {
+    id: ticket.id,
+    userId: memberId,
+    count: ticket.totalCount,
+    expiredAt: ticket.expiredAt.slice(0, 16),
+    source: 'ADMIN',
+  };
+  showTicketEditModal.value = true;
+};
+
+// 보강권 수정 처리
+const handleUpdateTicket = async () => {
+  if (isUpdatingTicket.value) return;
+
+  if (ticketEditForm.value.count < 1) {
+    alert('보강권 개수는 1개 이상이어야 합니다.');
+    return;
+  }
+
+  try {
+    isUpdatingTicket.value = true;
+    await updateTicket(ticketEditForm.value.id, ticketEditForm.value);
+    showTicketEditModal.value = false;
+
+    // 목록 새로고침
+    await loadTickets();
+
+    alert('보강권이 수정되었습니다.');
+  } catch (error) {
+    console.error('Failed to update ticket:', error);
+    alert('보강권 수정 중 오류가 발생했습니다.');
+  } finally {
+    isUpdatingTicket.value = false;
+  }
+};
+
+// 보강권 삭제 처리
+const handleDeleteTicket = async (ticketId: number) => {
+  if (isDeletingTicket.value) return;
+  if (!confirm('정말로 이 보강권을 삭제하시겠습니까?')) return;
+
+  try {
+    isDeletingTicket.value = true;
+    await deleteTicket(ticketId);
+
+    // 목록 새로고침
+    await loadTickets();
+
+    alert('보강권이 삭제되었습니다.');
+  } catch (error) {
+    console.error('Failed to delete ticket:', error);
+    alert('보강권 삭제 중 오류가 발생했습니다.');
+  } finally {
+    isDeletingTicket.value = false;
   }
 };
 
@@ -456,6 +527,22 @@ const handleToggleActiveStatus = async () => {
                   <p class="text-sm text-gray-500 mt-1">발급: {{ formatDateTime(ticket.createdAt) }}</p>
                   <p class="text-sm text-gray-500">만료: {{ formatDateTime(ticket.expiredAt) }}</p>
                 </div>
+                <div class="flex gap-2">
+                  <button
+                    class="btn btn-outline btn-sm"
+                    :disabled="isUpdatingTicket || isDeletingTicket"
+                    @click="openTicketEditModal(ticket)"
+                  >
+                    <IconBase name="edit" class="w-4 h-4" />
+                  </button>
+                  <button
+                    class="btn btn-outline btn-sm text-red-600 border-red-300 hover:bg-red-50"
+                    :disabled="isUpdatingTicket || isDeletingTicket"
+                    @click="handleDeleteTicket(ticket.id)"
+                  >
+                    <IconBase name="trash" class="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -599,6 +686,47 @@ const handleToggleActiveStatus = async () => {
             {{ isGranting ? '지급 중...' : '지급' }}
           </button>
           <button class="btn btn-outline flex-1" :disabled="isGranting" @click="showTicketGrantModal = false">취소</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 보강권 수정 모달 -->
+    <div
+      v-if="showTicketEditModal"
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
+      @click.self="showTicketEditModal = false"
+    >
+      <div class="card p-6 w-full max-w-md">
+        <h3 class="text-lg font-semibold text-gray-900 mb-4">보강권 수정</h3>
+        <div class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1"> 개수 <span class="text-red-500">*</span> </label>
+            <input
+              v-model.number="ticketEditForm.count"
+              type="number"
+              min="1"
+              class="w-full px-3 py-2 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              placeholder="1"
+            />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1"> 만료일 <span class="text-red-500">*</span> </label>
+            <input
+              v-model="ticketEditForm.expiredAt"
+              type="datetime-local"
+              class="w-full px-3 py-2 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+            />
+          </div>
+        </div>
+        <div class="flex gap-2 mt-6">
+          <button
+            class="btn btn-primary flex-1"
+            :disabled="!ticketEditForm.count || !ticketEditForm.expiredAt || isUpdatingTicket"
+            @click="handleUpdateTicket"
+          >
+            {{ isUpdatingTicket ? '수정 중...' : '수정' }}
+          </button>
+          <button class="btn btn-outline flex-1" :disabled="isUpdatingTicket" @click="showTicketEditModal = false">취소</button>
         </div>
       </div>
     </div>

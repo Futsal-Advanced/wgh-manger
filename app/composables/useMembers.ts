@@ -1,4 +1,4 @@
-import type { User, Position, PaginatedResponse, PageInfo, TeamUser, MakeupTicketGrantRequest, MakeupTicketItem } from '~/types';
+import type { User, Position, PaginatedResponse, PageInfo, TeamUser, MakeupTicketGrantRequest, MakeupTicketItem, MakeupTicketUpdateRequest } from '~/types';
 
 interface MemberSearchParams {
   userId?: number;
@@ -115,6 +115,27 @@ export function useMembers() {
     }
   };
 
+  // 보강권 수정 (관리자)
+  const updateTicket = async (ticketId: number, updateData: MakeupTicketUpdateRequest): Promise<MakeupTicketItem> => {
+    try {
+      const { data } = await api.patch<MakeupTicketItem>(`/api/v1/tickets/${ticketId}`, updateData);
+      return data;
+    } catch (error) {
+      console.error('Failed to update ticket:', error);
+      throw error;
+    }
+  };
+
+  // 보강권 삭제 (관리자)
+  const deleteTicket = async (ticketId: number): Promise<void> => {
+    try {
+      await api.delete(`/api/v1/tickets/${ticketId}`);
+    } catch (error) {
+      console.error('Failed to delete ticket:', error);
+      throw error;
+    }
+  };
+
   // 회원 생성 (관리자용)
   const createMember = async (memberData: { name: string; role?: string; uniformNumber?: number; position?: Position }): Promise<User> => {
     try {
@@ -195,6 +216,8 @@ export function useMembers() {
     assignToTeam,
     grantMakeupTickets,
     getMemberTickets,
+    updateTicket,
+    deleteTicket,
     createMember,
     assignMemberToTeam,
     getMemberCountByTeam,
