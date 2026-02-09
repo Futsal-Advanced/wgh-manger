@@ -146,6 +146,12 @@ const teamOptions = computed(() => [
   })),
 ]);
 
+// 가입일 기준 정렬된 팀 사용자
+const sortedTeamUsers = computed(() => {
+  if (!member.value?.teamUsers) return [];
+  return [...member.value.teamUsers].sort((a, b) => new Date(b.joinedAt).getTime() - new Date(a.joinedAt).getTime());
+});
+
 // 보강권 상태 라벨
 const ticketStatusLabels = {
   AVAILABLE: '사용 가능',
@@ -463,8 +469,8 @@ const handleToggleActiveStatus = async () => {
             <h2 class="font-semibold text-gray-900">팀 정보</h2>
             <button class="btn btn-primary flex items-center gap-2" @click="showTeamAssignModal = true">팀 배정</button>
           </div>
-          <div v-if="member.teamUsers && member.teamUsers.length > 0" class="divide-y divide-gray-100">
-            <div v-for="teamUser in member.teamUsers" :key="teamUser.id" class="p-4">
+          <div v-if="sortedTeamUsers.length > 0" class="divide-y divide-gray-100">
+            <div v-for="teamUser in sortedTeamUsers" :key="teamUser.id" class="p-4">
               <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div class="flex-1">
                   <div class="flex items-center gap-2 flex-wrap">
