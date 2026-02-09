@@ -88,7 +88,7 @@ export function useMembers() {
   // 보강권 지급
   const grantMakeupTickets = async (grantData: MakeupTicketGrantRequest): Promise<void> => {
     try {
-      await api.post('/api/v1/tickets/admin', grantData);
+      await api.post('/api/v1/tickets', grantData);
     } catch (error) {
       console.error('Failed to grant makeup tickets:', error);
       throw error;
