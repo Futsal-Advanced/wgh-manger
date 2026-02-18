@@ -1,4 +1,13 @@
-import type { User, Position, PaginatedResponse, PageInfo, TeamUser, MakeupTicketGrantRequest, MakeupTicketItem } from '~/types';
+import type {
+  User,
+  Position,
+  PaginatedResponse,
+  PageInfo,
+  TeamUser,
+  MakeupTicketGrantRequest,
+  MakeupTicketItem,
+  MakeupTicketUpdateRequest,
+} from '~/types';
 
 interface MemberSearchParams {
   userId?: number;
@@ -61,7 +70,7 @@ export function useMembers() {
   // 회원 정보 수정 (관리자용)
   const updateMember = async (userId: number, updateData: Partial<User>): Promise<User> => {
     try {
-      const { data } = await api.patch<User>(`/api/v1/users/${userId}`, updateData);
+      const { data } = await api.patch<User>(`/api/manager/users/${userId}`, updateData);
       // 로컬 목록 업데이트
       const index = members.value.findIndex((m) => m.id === userId);
       if (index !== -1) {
@@ -88,7 +97,7 @@ export function useMembers() {
   // 보강권 지급
   const grantMakeupTickets = async (grantData: MakeupTicketGrantRequest): Promise<void> => {
     try {
-      await api.post('/api/v1/tickets/admin', grantData);
+      await api.post('/api/v1/tickets', grantData);
     } catch (error) {
       console.error('Failed to grant makeup tickets:', error);
       throw error;
@@ -111,6 +120,27 @@ export function useMembers() {
       return data;
     } catch (error) {
       console.error('Failed to get member tickets:', error);
+      throw error;
+    }
+  };
+
+  // 보강권 수정 (관리자)
+  const updateTicket = async (ticketId: number, updateData: MakeupTicketUpdateRequest): Promise<MakeupTicketItem> => {
+    try {
+      const { data } = await api.patch<MakeupTicketItem>(`/api/v1/tickets/${ticketId}`, updateData);
+      return data;
+    } catch (error) {
+      console.error('Failed to update ticket:', error);
+      throw error;
+    }
+  };
+
+  // 보강권 삭제 (관리자)
+  const deleteTicket = async (ticketId: number): Promise<void> => {
+    try {
+      await api.delete(`/api/v1/tickets/${ticketId}`);
+    } catch (error) {
+      console.error('Failed to delete ticket:', error);
       throw error;
     }
   };
@@ -195,6 +225,8 @@ export function useMembers() {
     assignToTeam,
     grantMakeupTickets,
     getMemberTickets,
+    updateTicket,
+    deleteTicket,
     createMember,
     assignMemberToTeam,
     getMemberCountByTeam,

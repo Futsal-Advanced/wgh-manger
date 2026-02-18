@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Team, Position, Lesson, LessonCreateRequest } from '~/types';
+import { isApiErrorHandled } from '~/composables/useApi';
 
 const route = useRoute();
 const teamId = Number(route.params.id);
@@ -166,7 +167,7 @@ const handleAssignCoach = async () => {
     alert('코치가 배정되었습니다.');
   } catch (error) {
     console.error('Failed to assign coach:', error);
-    alert('코치 배정 중 오류가 발생했습니다.');
+    if (!isApiErrorHandled(error)) alert('코치 배정 중 오류가 발생했습니다.');
   } finally {
     isAssigning.value = false;
   }
@@ -234,7 +235,7 @@ const handleSaveTeam = async () => {
     alert('팀 정보가 수정되었습니다.');
   } catch (error) {
     console.error('Failed to update team:', error);
-    alert('팀 정보 수정 중 오류가 발생했습니다.');
+    if (!isApiErrorHandled(error)) alert('팀 정보 수정 중 오류가 발생했습니다.');
   } finally {
     isSavingTeam.value = false;
   }
@@ -372,7 +373,7 @@ const handleCreateLesson = async () => {
     await loadLessons();
   } catch (error) {
     console.error('Failed to create lesson:', error);
-    alert('수업 생성 중 오류가 발생했습니다.');
+    if (!isApiErrorHandled(error)) alert('수업 생성 중 오류가 발생했습니다.');
   } finally {
     isSavingLesson.value = false;
   }
@@ -459,7 +460,7 @@ const handleAssignExistingMember = async () => {
     alert('회원이 배정되었습니다.');
   } catch (error) {
     console.error('Failed to assign member:', error);
-    alert('회원 배정 중 오류가 발생했습니다.');
+    if (!isApiErrorHandled(error)) alert('회원 배정 중 오류가 발생했습니다.');
   } finally {
     isSavingMember.value = false;
   }
@@ -495,7 +496,7 @@ const handleCreateAndAssignMember = async () => {
     alert('회원이 생성되고 팀에 배정되었습니다.');
   } catch (error) {
     console.error('Failed to create and assign member:', error);
-    alert('회원 생성 및 배정 중 오류가 발생했습니다.');
+    if (!isApiErrorHandled(error)) alert('회원 생성 및 배정 중 오류가 발생했습니다.');
   } finally {
     isSavingMember.value = false;
   }

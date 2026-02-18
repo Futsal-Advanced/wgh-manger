@@ -52,6 +52,15 @@ export interface MakeupTicketGrantRequest {
   memo?: string;
 }
 
+// 보강권 수정 요청
+export interface MakeupTicketUpdateRequest {
+  id: number;
+  userId: number;
+  count: number;
+  expiredAt: string;
+  source: 'ADMIN' | 'MANUAL';
+}
+
 // 사용자
 export interface User {
   id: number;
@@ -215,6 +224,7 @@ export interface CoachStaff {
   uniformNumber?: number;
   position?: Position;
   teams: CoachTeamInfo[];
+  isActive: boolean;
 }
 
 // 코칭스텝

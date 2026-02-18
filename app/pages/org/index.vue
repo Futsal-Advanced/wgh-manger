@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Branch, Team, AddressData } from '~/types';
+import { isApiErrorHandled } from '~/composables/useApi';
 
 const { isAdmin } = useAuth();
 const { branches, getTeamsByBranch, loadBranches, loadTeams, createBranch, updateBranch, deleteBranch, createTeam, updateTeam, deleteTeam } =
@@ -108,7 +109,7 @@ const handleSaveBranch = async () => {
     showBranchModal.value = false;
     await loadBranches();
   } catch (error) {
-    alert('저장 중 오류가 발생했습니다.');
+    if (!isApiErrorHandled(error)) alert('저장 중 오류가 발생했습니다.');
   } finally {
     isSaving.value = false;
   }
@@ -128,7 +129,7 @@ const handleSaveTeam = async () => {
     showTeamModal.value = false;
     await loadTeams();
   } catch (error) {
-    alert('저장 중 오류가 발생했습니다.');
+    if (!isApiErrorHandled(error)) alert('저장 중 오류가 발생했습니다.');
   } finally {
     isSaving.value = false;
   }
@@ -148,7 +149,7 @@ const handleDeleteBranch = async (branch: Branch) => {
     await deleteBranch(branch.id);
     await loadBranches();
   } catch (error) {
-    alert('삭제 중 오류가 발생했습니다.');
+    if (!isApiErrorHandled(error)) alert('삭제 중 오류가 발생했습니다.');
   }
 };
 
@@ -160,7 +161,7 @@ const handleDeleteTeam = async (team: Team) => {
     await deleteTeam(team.id);
     await loadTeams();
   } catch (error) {
-    alert('삭제 중 오류가 발생했습니다.');
+    if (!isApiErrorHandled(error)) alert('삭제 중 오류가 발생했습니다.');
   }
 };
 

@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import type { Position, User, MakeupTicketGrantRequest, MakeupTicketItem, PageInfo } from '~/types';
+import type { Position, User, MakeupTicketGrantRequest, MakeupTicketItem, MakeupTicketUpdateRequest, PageInfo } from '~/types';
+import { isApiErrorHandled } from '~/composables/useApi';
 
 const route = useRoute();
 const router = useRouter();
 const memberId = Number(route.params.id);
 
 const { isAdmin } = useAuth();
-const { getMemberById, updateMember, assignToTeam, grantMakeupTickets, getMemberTickets, updateTeamUserStatus, activateUser, deactivateUser } = useMembers();
+const { getMemberById, updateMember, assignToTeam, grantMakeupTickets, getMemberTickets, updateTicket, deleteTicket, updateTeamUserStatus, activateUser, deactivateUser } = useMembers();
 const { teams, branches, loadTeams, loadBranches, getBranchName } = useBranches();
 
 const member = ref<User | null>(null);
@@ -15,6 +16,7 @@ const isEditing = ref(false);
 const editForm = ref({
   uniformNumber: 0,
   position: '' as Position | '',
+  createdAt: '',
 });
 
 // 팀 배정 모달
@@ -37,6 +39,18 @@ const ticketGrantForm = ref<MakeupTicketGrantRequest>({
 const tickets = ref<MakeupTicketItem[]>([]);
 const ticketsPageInfo = ref<PageInfo>({ page: 0, size: 20, hasNext: false });
 const isLoadingTickets = ref(false);
+
+// 보강권 수정 모달
+const showTicketEditModal = ref(false);
+const ticketEditForm = ref<MakeupTicketUpdateRequest>({
+  id: 0,
+  userId: memberId,
+  count: 1,
+  expiredAt: '',
+  source: 'ADMIN',
+});
+const isUpdatingTicket = ref(false);
+const isDeletingTicket = ref(false);
 
 // 권한 체크 및 데이터 로드
 onMounted(async () => {
@@ -62,6 +76,7 @@ onMounted(async () => {
     editForm.value = {
       uniformNumber: member.value.uniformNumber || 0,
       position: member.value.position || '',
+      createdAt: member.value.createdAt ? member.value.createdAt.slice(0, 10) : '',
     };
 
     // 보강권 만료일 기본값 (1개월 후)
@@ -134,6 +149,12 @@ const teamOptions = computed(() => [
   })),
 ]);
 
+// 가입일 기준 정렬된 팀 사용자
+const sortedTeamUsers = computed(() => {
+  if (!member.value?.teamUsers) return [];
+  return [...member.value.teamUsers].sort((a, b) => new Date(b.joinedAt).getTime() - new Date(a.joinedAt).getTime());
+});
+
 // 보강권 상태 라벨
 const ticketStatusLabels = {
   AVAILABLE: '사용 가능',
@@ -147,6 +168,7 @@ const toggleEdit = () => {
     editForm.value = {
       uniformNumber: member.value.uniformNumber || 0,
       position: member.value.position || '',
+      createdAt: member.value.createdAt ? member.value.createdAt.slice(0, 10) : '',
     };
   }
   isEditing.value = !isEditing.value;
@@ -167,6 +189,11 @@ const handleSave = async () => {
     if (editForm.value.position && editForm.value.position !== member.value.position) {
       updateData.position = editForm.value.position;
     }
+    // 가입일 변경 체크
+    const currentCreatedAt = member.value.createdAt ? member.value.createdAt.slice(0, 10) : '';
+    if (editForm.value.createdAt && editForm.value.createdAt !== currentCreatedAt) {
+      updateData.createdAt = editForm.value.createdAt + 'T00:00:00';
+    }
 
     await updateMember(member.value.id, updateData);
     isEditing.value = false;
@@ -177,7 +204,7 @@ const handleSave = async () => {
     alert('회원 정보가 수정되었습니다.');
   } catch (error) {
     console.error('Failed to update member:', error);
-    alert('수정 중 오류가 발생했습니다.');
+    if (!isApiErrorHandled(error)) alert('수정 중 오류가 발생했습니다.');
   } finally {
     isSaving.value = false;
   }
@@ -201,7 +228,7 @@ const handleAssignTeam = async () => {
     await refreshMemberData();
   } catch (error) {
     console.error('Failed to assign team:', error);
-    alert('팀 배정 중 오류가 발생했습니다.');
+    if (!isApiErrorHandled(error)) alert('팀 배정 중 오류가 발생했습니다.');
   } finally {
     isAssigning.value = false;
   }
@@ -232,9 +259,68 @@ const handleGrantTickets = async () => {
     alert('보강권 지급이 완료되었습니다.');
   } catch (error) {
     console.error('Failed to grant tickets:', error);
-    alert('보강권 지급 중 오류가 발생했습니다.');
+    if (!isApiErrorHandled(error)) alert('보강권 지급 중 오류가 발생했습니다.');
   } finally {
     isGranting.value = false;
+  }
+};
+
+// 보강권 수정 모달 열기
+const openTicketEditModal = (ticket: MakeupTicketItem) => {
+  ticketEditForm.value = {
+    id: ticket.id,
+    userId: memberId,
+    count: ticket.totalCount,
+    expiredAt: ticket.expiredAt.slice(0, 16),
+    source: 'ADMIN',
+  };
+  showTicketEditModal.value = true;
+};
+
+// 보강권 수정 처리
+const handleUpdateTicket = async () => {
+  if (isUpdatingTicket.value) return;
+
+  if (ticketEditForm.value.count < 1) {
+    alert('보강권 개수는 1개 이상이어야 합니다.');
+    return;
+  }
+
+  try {
+    isUpdatingTicket.value = true;
+    await updateTicket(ticketEditForm.value.id, ticketEditForm.value);
+    showTicketEditModal.value = false;
+
+    // 목록 새로고침
+    await loadTickets();
+
+    alert('보강권이 수정되었습니다.');
+  } catch (error) {
+    console.error('Failed to update ticket:', error);
+    if (!isApiErrorHandled(error)) alert('보강권 수정 중 오류가 발생했습니다.');
+  } finally {
+    isUpdatingTicket.value = false;
+  }
+};
+
+// 보강권 삭제 처리
+const handleDeleteTicket = async (ticketId: number) => {
+  if (isDeletingTicket.value) return;
+  if (!confirm('정말로 이 보강권을 삭제하시겠습니까?')) return;
+
+  try {
+    isDeletingTicket.value = true;
+    await deleteTicket(ticketId);
+
+    // 목록 새로고침
+    await loadTickets();
+
+    alert('보강권이 삭제되었습니다.');
+  } catch (error) {
+    console.error('Failed to delete ticket:', error);
+    if (!isApiErrorHandled(error)) alert('보강권 삭제 중 오류가 발생했습니다.');
+  } finally {
+    isDeletingTicket.value = false;
   }
 };
 
@@ -280,7 +366,7 @@ const handleUpdateTeamUserStatus = async (teamUserId: number, status: string) =>
     alert('팀 상태가 변경되었습니다.');
   } catch (error) {
     console.error('Failed to update team user status:', error);
-    alert('팀 상태 변경 중 오류가 발생했습니다.');
+    if (!isApiErrorHandled(error)) alert('팀 상태 변경 중 오류가 발생했습니다.');
   } finally {
     isUpdatingTeamStatus.value = false;
   }
@@ -305,7 +391,7 @@ const handleToggleActiveStatus = async () => {
     alert(`계정이 ${action}되었습니다.`);
   } catch (error) {
     console.error('Failed to toggle active status:', error);
-    alert(`${action} 처리 중 오류가 발생했습니다.`);
+    if (!isApiErrorHandled(error)) alert(`${action} 처리 중 오류가 발생했습니다.`);
   } finally {
     isUpdatingActiveStatus.value = false;
   }
@@ -350,7 +436,7 @@ const handleToggleActiveStatus = async () => {
           </div>
 
           <!-- 읽기 모드 -->
-          <div v-if="!isEditing" class="grid sm:grid-cols-2 gap-4 mt-6 pt-6 border-t border-gray-100">
+          <div v-if="!isEditing" class="grid sm:grid-cols-3 gap-4 mt-6 pt-6 border-t border-gray-100">
             <div>
               <p class="text-sm text-gray-500">등번호</p>
               <p class="font-medium text-gray-900 mt-1">{{ member.uniformNumber ?? '-' }}</p>
@@ -361,24 +447,38 @@ const handleToggleActiveStatus = async () => {
                 {{ member.position ? positionLabels[member.position] : '-' }}
               </p>
             </div>
+            <div>
+              <p class="text-sm text-gray-500">가입일</p>
+              <p class="font-medium text-gray-900 mt-1">{{ member.createdAt ? formatDate(member.createdAt) : '-' }}</p>
+            </div>
           </div>
 
           <!-- 수정 모드 -->
           <div v-else class="space-y-4 mt-6 pt-6 border-t border-gray-100">
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">등번호</label>
-              <input
-                v-model.number="editForm.uniformNumber"
-                type="number"
-                min="0"
-                max="99"
-                class="w-full px-3 py-2 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                placeholder="등번호"
-              />
+            <div class="grid sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">등번호</label>
+                <input
+                  v-model.number="editForm.uniformNumber"
+                  type="number"
+                  min="0"
+                  max="99"
+                  class="w-full px-3 py-2 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                  placeholder="등번호"
+                />
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">포지션</label>
+                <UiSelectDropdown v-model="editForm.position" :options="positionOptions" placeholder="선택 안 함" min-width="100%" />
+              </div>
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">포지션</label>
-              <UiSelectDropdown v-model="editForm.position" :options="positionOptions" placeholder="선택 안 함" min-width="100%" />
+              <label class="block text-sm font-medium text-gray-700 mb-1">가입일</label>
+              <input
+                v-model="editForm.createdAt"
+                type="date"
+                class="w-full px-3 py-2 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              />
             </div>
             <button class="btn btn-primary w-full" :disabled="isSaving" @click="handleSave">
               {{ isSaving ? '저장 중...' : '저장' }}
@@ -392,8 +492,8 @@ const handleToggleActiveStatus = async () => {
             <h2 class="font-semibold text-gray-900">팀 정보</h2>
             <button class="btn btn-primary flex items-center gap-2" @click="showTeamAssignModal = true">팀 배정</button>
           </div>
-          <div v-if="member.teamUsers && member.teamUsers.length > 0" class="divide-y divide-gray-100">
-            <div v-for="teamUser in member.teamUsers" :key="teamUser.id" class="p-4">
+          <div v-if="sortedTeamUsers.length > 0" class="divide-y divide-gray-100">
+            <div v-for="teamUser in sortedTeamUsers" :key="teamUser.id" class="p-4">
               <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div class="flex-1">
                   <div class="flex items-center gap-2 flex-wrap">
@@ -455,6 +555,22 @@ const handleToggleActiveStatus = async () => {
                   </div>
                   <p class="text-sm text-gray-500 mt-1">발급: {{ formatDateTime(ticket.createdAt) }}</p>
                   <p class="text-sm text-gray-500">만료: {{ formatDateTime(ticket.expiredAt) }}</p>
+                </div>
+                <div class="flex gap-2">
+                  <button
+                    class="btn btn-outline btn-sm"
+                    :disabled="isUpdatingTicket || isDeletingTicket"
+                    @click="openTicketEditModal(ticket)"
+                  >
+                    <IconBase name="edit" class="w-4 h-4" />
+                  </button>
+                  <button
+                    class="btn btn-outline btn-sm text-red-600 border-red-300 hover:bg-red-50"
+                    :disabled="isUpdatingTicket || isDeletingTicket"
+                    @click="handleDeleteTicket(ticket.id)"
+                  >
+                    <IconBase name="trash" class="w-4 h-4" />
+                  </button>
                 </div>
               </div>
             </div>
@@ -599,6 +715,47 @@ const handleToggleActiveStatus = async () => {
             {{ isGranting ? '지급 중...' : '지급' }}
           </button>
           <button class="btn btn-outline flex-1" :disabled="isGranting" @click="showTicketGrantModal = false">취소</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 보강권 수정 모달 -->
+    <div
+      v-if="showTicketEditModal"
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
+      @click.self="showTicketEditModal = false"
+    >
+      <div class="card p-6 w-full max-w-md">
+        <h3 class="text-lg font-semibold text-gray-900 mb-4">보강권 수정</h3>
+        <div class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1"> 개수 <span class="text-red-500">*</span> </label>
+            <input
+              v-model.number="ticketEditForm.count"
+              type="number"
+              min="1"
+              class="w-full px-3 py-2 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              placeholder="1"
+            />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1"> 만료일 <span class="text-red-500">*</span> </label>
+            <input
+              v-model="ticketEditForm.expiredAt"
+              type="datetime-local"
+              class="w-full px-3 py-2 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+            />
+          </div>
+        </div>
+        <div class="flex gap-2 mt-6">
+          <button
+            class="btn btn-primary flex-1"
+            :disabled="!ticketEditForm.count || !ticketEditForm.expiredAt || isUpdatingTicket"
+            @click="handleUpdateTicket"
+          >
+            {{ isUpdatingTicket ? '수정 중...' : '수정' }}
+          </button>
+          <button class="btn btn-outline flex-1" :disabled="isUpdatingTicket" @click="showTicketEditModal = false">취소</button>
         </div>
       </div>
     </div>

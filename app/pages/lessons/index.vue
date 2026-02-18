@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Lesson, LessonType, LessonStatus, LessonCreateRequest, AttendanceStatus } from '~/types';
+import { isApiErrorHandled } from '~/composables/useApi';
 
 const route = useRoute();
 const { isStaff } = useAuth();
@@ -243,7 +244,7 @@ const handleAttendanceCheck = async (userId: number | undefined, status: Attenda
     await updateAttendance(selectedLesson.value.id, userId, status);
   } catch (error) {
     console.error('Failed to update attendance:', error);
-    alert('출석 체크 중 오류가 발생했습니다.');
+    if (!isApiErrorHandled(error)) alert('출석 체크 중 오류가 발생했습니다.');
   }
 };
 
@@ -353,7 +354,7 @@ const handleCreateLesson = async () => {
     }
   } catch (error) {
     console.error('Failed to create lesson:', error);
-    alert('수업 생성 중 오류가 발생했습니다.');
+    if (!isApiErrorHandled(error)) alert('수업 생성 중 오류가 발생했습니다.');
   } finally {
     isSaving.value = false;
   }
@@ -372,7 +373,7 @@ const handleUpdateLesson = async () => {
     alert('수업이 수정되었습니다.');
   } catch (error) {
     console.error('Failed to update lesson:', error);
-    alert('수업 수정 중 오류가 발생했습니다.');
+    if (!isApiErrorHandled(error)) alert('수업 수정 중 오류가 발생했습니다.');
   } finally {
     isSaving.value = false;
   }
@@ -393,7 +394,7 @@ const handleDeleteLesson = async (lesson?: Lesson) => {
     alert('수업이 삭제되었습니다.');
   } catch (error) {
     console.error('Failed to delete lesson:', error);
-    alert('삭제 중 오류가 발생했습니다.');
+    if (!isApiErrorHandled(error)) alert('삭제 중 오류가 발생했습니다.');
   }
 };
 
