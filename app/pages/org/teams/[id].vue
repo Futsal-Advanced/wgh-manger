@@ -157,7 +157,7 @@ const handleAssignCoach = async () => {
 
   try {
     isAssigning.value = true;
-    await assignCoachToTeam(selectedCoachId.value, [teamId]);
+    await assignCoachToTeam(selectedCoachId.value, teamId);
 
     // 코치 목록 새로고침
     coaches.value = await getTeamCoaches(teamId);
