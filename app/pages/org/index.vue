@@ -208,10 +208,16 @@ const dowOptions = [
         <h1 class="text-2xl font-bold text-gray-900">지점 관리</h1>
         <p class="text-sm text-gray-500 mt-1">지점과 팀을 관리합니다</p>
       </div>
-      <button class="btn btn-primary flex items-center gap-2" @click="openBranchModal()">
-        <IconBase name="plus" class="w-5 h-5" />
-        지점 추가
-      </button>
+      <div class="flex flex-wrap items-center gap-2">
+        <NuxtLink to="/org/teams" class="btn btn-outline flex items-center gap-2">
+          <IconBase name="users" class="w-4 h-4" />
+          팀 관리
+        </NuxtLink>
+        <button class="btn btn-primary flex items-center gap-2" @click="openBranchModal()">
+          <IconBase name="plus" class="w-5 h-5" />
+          지점 추가
+        </button>
+      </div>
     </div>
 
     <!-- 지점 목록 -->

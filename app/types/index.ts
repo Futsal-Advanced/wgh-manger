@@ -8,6 +8,7 @@ export type Position = 'FIXO' | 'ALA' | 'PIVO';
 export interface TeamUser {
   id: number;
   teamId: number;
+  teamCode?: string;
   teamName: string;
   branchName: string;
   userId: number;
@@ -64,8 +65,10 @@ export interface MakeupTicketUpdateRequest {
 // 사용자
 export interface User {
   id: number;
+  userCode?: string;
   kakaoId: number;
   name: string;
+  phone?: string;
   role: UserRole;
   teamId?: number;
   uniformNumber?: number;
@@ -119,6 +122,7 @@ export interface Team {
   id: number;
   branchId: number;
   teamId: number;
+  teamCode?: string;
   name: string;
   branchName?: string;
   teamName?: string;
@@ -219,6 +223,7 @@ export interface CoachTeamInfo {
 // 코칭스텝 (GET /api/manager/teams/coaches 응답용)
 export interface CoachStaff {
   userId: number;
+  userCode?: string;
   userName: string;
   role: UserRole;
   uniformNumber?: number;
@@ -230,6 +235,7 @@ export interface CoachStaff {
 // 코칭스텝
 export interface Staff {
   id: number;
+  userCode?: string;
   kakaoId?: number;
   name: string;
   role: UserRole;

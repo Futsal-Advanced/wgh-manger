@@ -13,6 +13,7 @@ interface MemberSearchParams {
   userId?: number;
   teamId?: number;
   keyword?: string;
+  userCode?: string;
   page?: number;
   size?: number;
   sort?: string;
@@ -35,6 +36,7 @@ export function useMembers() {
         params: {
           ...params,
           role: 'MEMBER', // MEMBER만 조회
+          userCode: params?.userCode,
           page: params?.page ?? 0,
           size: params?.size ?? 100,
           sort: params?.sort ?? 'name,asc',
@@ -146,7 +148,7 @@ export function useMembers() {
   };
 
   // 회원 생성 (관리자용)
-  const createMember = async (memberData: { name: string; role?: string; uniformNumber?: number; position?: Position }): Promise<User> => {
+  const createMember = async (memberData: { name: string; phone: string; role?: string; uniformNumber?: number; position?: Position }): Promise<User> => {
     try {
       const { data } = await api.post<User>('/api/manager/users/admin', {
         ...memberData,

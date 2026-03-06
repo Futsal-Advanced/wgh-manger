@@ -226,6 +226,43 @@ const handleToggleStatus = async () => {
     isSaving.value = false;
   }
 };
+
+const isUserCodeCopied = ref(false);
+const copiedTeamCode = ref<string | null>(null);
+
+const copyUserCode = async (userCode?: string) => {
+  const code = userCode?.trim();
+  if (!code) return;
+
+  try {
+    await navigator.clipboard.writeText(code);
+    isUserCodeCopied.value = true;
+    setTimeout(() => {
+      isUserCodeCopied.value = false;
+    }, 1200);
+  } catch (error) {
+    console.error('Failed to copy userCode:', error);
+    alert('userCode 복사에 실패했습니다.');
+  }
+};
+
+const copyTeamCode = async (teamCode?: string) => {
+  const code = teamCode?.trim();
+  if (!code) return;
+
+  try {
+    await navigator.clipboard.writeText(code);
+    copiedTeamCode.value = code;
+    setTimeout(() => {
+      if (copiedTeamCode.value === code) {
+        copiedTeamCode.value = null;
+      }
+    }, 1200);
+  } catch (error) {
+    console.error('Failed to copy teamCode:', error);
+    alert('teamCode 복사에 실패했습니다.');
+  }
+};
 </script>
 
 <template>
@@ -264,7 +301,18 @@ const handleToggleStatus = async () => {
                     {{ staffMember.isActive ? '활성' : '비활성' }}
                   </span>
                 </div>
-                <p class="text-sm text-gray-500 mt-1">카카오 ID: {{ staffMember.kakaoId }}</p>
+                <div class="mt-1 flex items-center gap-2 flex-wrap">
+                  <button
+                    v-if="staffMember.userCode"
+                    type="button"
+                    class="text-sm text-gray-500 cursor-pointer hover:text-primary-700 hover:underline"
+                    @click="copyUserCode(staffMember.userCode)"
+                  >
+                    {{ staffMember.userCode }}
+                  </button>
+                  <p v-else class="text-sm text-gray-500">-</p>
+                  <span v-if="isUserCodeCopied" class="text-xs text-primary-600">복사됨</span>
+                </div>
               </div>
             </div>
           </div>
@@ -289,8 +337,22 @@ const handleToggleStatus = async () => {
           </div>
 
           <div v-if="!isEditTeamMode">
-            <div v-if="staffMember.teamUsers && staffMember.teamUsers.length > 0" class="flex flex-wrap gap-2">
-              <span v-for="team in staffMember.teamUsers" :key="team.id" class="badge badge-blue"> {{ team.branchName }} - {{ team.teamName }} </span>
+            <div v-if="staffMember.teamUsers && staffMember.teamUsers.length > 0" class="space-y-2">
+              <div v-for="team in staffMember.teamUsers" :key="team.id" class="rounded-lg border border-gray-200 p-3">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="badge badge-blue"> {{ team.branchName }} - {{ team.teamName }} </span>
+                  <button
+                    v-if="team.teamCode"
+                    type="button"
+                    class="text-xs text-gray-500 cursor-pointer hover:text-primary-700 hover:underline"
+                    @click="copyTeamCode(team.teamCode)"
+                  >
+                    {{ team.teamCode }}
+                  </button>
+                  <span v-else class="text-xs text-gray-500">-</span>
+                  <span v-if="copiedTeamCode === team.teamCode" class="text-xs text-primary-600">복사됨</span>
+                </div>
+              </div>
             </div>
             <p v-else class="text-gray-500">팀 미배정</p>
           </div>

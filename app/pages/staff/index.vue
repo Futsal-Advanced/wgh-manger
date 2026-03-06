@@ -7,11 +7,13 @@ const { branches, teams, loadTeams, getBranchName } = useBranches();
 
 // 검색 필터
 const searchKeyword = ref('');
+const searchUserCode = ref('');
 const searchTeamId = ref<number | null>(null);
 
 // 검색 파라미터
 const searchParams = computed(() => ({
   keyword: searchKeyword.value || undefined,
+  userCode: searchUserCode.value || undefined,
   teamId: searchTeamId.value || undefined,
 }));
 
@@ -36,9 +38,19 @@ const pendingStaff = computed(() => staffList.value.filter((s) => s.role === 'PE
 const inactiveStaff = computed(() => staffList.value.filter((s) => !s.isActive));
 
 const displayedStaff = computed(() => {
-  if (activeTab.value === 'coach') return coachStaff.value;
-  if (activeTab.value === 'pending') return pendingStaff.value;
-  return inactiveStaff.value;
+  const keyword = searchKeyword.value.trim().toLowerCase();
+  const userCodeKeyword = searchUserCode.value.trim().toLowerCase();
+  const baseList = activeTab.value === 'coach' ? coachStaff.value : activeTab.value === 'pending' ? pendingStaff.value : inactiveStaff.value;
+
+  return baseList.filter((staff) => {
+    if (keyword && !staff.name.toLowerCase().includes(keyword)) {
+      return false;
+    }
+    if (userCodeKeyword && !(staff.userCode || '').toLowerCase().includes(userCodeKeyword)) {
+      return false;
+    }
+    return true;
+  });
 });
 
 // 날짜 포맷
@@ -103,11 +115,17 @@ const teamOptions = computed(() => [
     <!-- 검색 필터 -->
     <div class="card p-4">
       <div class="flex flex-col sm:flex-row gap-3">
-        <div class="flex-1">
+        <div class="flex-1 grid sm:grid-cols-2 gap-2">
           <input
             v-model="searchKeyword"
             type="text"
             placeholder="이름으로 검색..."
+            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+          />
+          <input
+            v-model="searchUserCode"
+            type="text"
+            placeholder="userCode로 검색..."
             class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
           />
         </div>
@@ -160,6 +178,7 @@ const teamOptions = computed(() => [
                     {{ getRoleText(s.role) }}
                   </span>
                 </div>
+                <p class="text-xs text-gray-500 mt-0.5">{{ s.userCode || '-' }}</p>
                 <div class="flex flex-wrap gap-1 mt-2">
                   <template v-if="s.teams && s.teams.length > 0">
                     <span v-for="team in s.teams" :key="team.teamId" class="badge badge-gray text-xs">

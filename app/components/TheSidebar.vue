@@ -23,13 +23,19 @@ const navItems: NavItem[] = [
   { name: '수업 관리', path: '/lessons', icon: 'calendar' },
   { name: '회원 관리', path: '/members', icon: 'users' },
   { name: '코칭스텝', path: '/staff', icon: 'user-check', adminOnly: true },
+  { name: '팀 관리', path: '/org/teams', icon: 'users', adminOnly: true },
   { name: '지점 관리', path: '/org', icon: 'building', adminOnly: true },
   // { name: '감사 로그', path: '/logs', icon: 'file-text', adminOnly: true },
 ];
 
 const filteredNavItems = computed(() => navItems.filter((item) => !item.adminOnly || props.isAdmin));
 
-const isActive = (path: string) => route.path.startsWith(path);
+const matchesPath = (path: string) => route.path === path || route.path.startsWith(`${path}/`);
+
+const isActive = (path: string) => {
+  if (!matchesPath(path)) return false;
+  return !filteredNavItems.value.some((item) => item.path !== path && item.path.length > path.length && matchesPath(item.path));
+};
 
 const handleNavClick = () => {
   emit('closeMobile');

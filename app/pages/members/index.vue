@@ -8,6 +8,7 @@ const { members, loadMembers, pageInfo, isLoading, createMember } = useMembers()
 
 // 필터 상태
 const searchQuery = ref('');
+const searchUserCode = ref('');
 const filterTeamId = ref<number | null>(null);
 const filterPosition = ref<Position | null>(null);
 const filterNoTeam = ref(false);
@@ -45,6 +46,7 @@ const isSaving = ref(false);
 // 폼 데이터
 const memberForm = ref({
   name: '',
+  phone: '',
   uniformNumber: undefined as number | undefined,
   position: null as Position | null,
 });
@@ -63,6 +65,7 @@ onMounted(async () => {
 const loadMembersWithFilters = async () => {
   await loadMembers({
     keyword: searchQuery.value || undefined,
+    userCode: searchUserCode.value || undefined,
     teamId: filterTeamId.value || undefined,
     page: currentPage.value,
     size: pageSize.value,
@@ -70,7 +73,7 @@ const loadMembersWithFilters = async () => {
 };
 
 // 필터 변경 시 재로드
-watch([searchQuery, filterTeamId], () => {
+watch([searchQuery, searchUserCode, filterTeamId], () => {
   currentPage.value = 0;
   loadMembersWithFilters();
 });
@@ -78,6 +81,16 @@ watch([searchQuery, filterTeamId], () => {
 // 필터링된 회원 목록 (클라이언트 사이드 필터링)
 const filteredMembers = computed(() => {
   let result = [...members.value];
+  const keyword = searchQuery.value.trim().toLowerCase();
+  const userCodeKeyword = searchUserCode.value.trim().toLowerCase();
+
+  if (keyword) {
+    result = result.filter((m) => m.name.toLowerCase().includes(keyword));
+  }
+
+  if (userCodeKeyword) {
+    result = result.filter((m) => (m.userCode || '').toLowerCase().includes(userCodeKeyword));
+  }
 
   // 포지션 필터
   if (filterPosition.value) {
@@ -102,6 +115,7 @@ const positionLabels: Record<Position, string> = {
 // 필터 초기화
 const resetFilters = () => {
   searchQuery.value = '';
+  searchUserCode.value = '';
   filterTeamId.value = null;
   filterPosition.value = null;
   filterNoTeam.value = false;
@@ -113,6 +127,7 @@ const resetFilters = () => {
 const openCreateModal = () => {
   memberForm.value = {
     name: '',
+    phone: '',
     uniformNumber: undefined,
     position: null,
   };
@@ -121,8 +136,16 @@ const openCreateModal = () => {
 
 // 회원 생성
 const handleCreateMember = async () => {
-  if (!memberForm.value.name.trim()) {
+  const trimmedName = memberForm.value.name.trim();
+  const trimmedPhone = memberForm.value.phone.trim();
+
+  if (!trimmedName) {
     alert('이름을 입력해주세요.');
+    return;
+  }
+
+  if (!trimmedPhone) {
+    alert('전화번호를 입력해주세요.');
     return;
   }
 
@@ -131,7 +154,8 @@ const handleCreateMember = async () => {
   try {
     isSaving.value = true;
     await createMember({
-      name: memberForm.value.name,
+      name: trimmedName,
+      phone: trimmedPhone,
       uniformNumber: memberForm.value.uniformNumber,
       position: memberForm.value.position || undefined,
     });
@@ -166,10 +190,14 @@ const handleCreateMember = async () => {
     <div class="card p-4">
       <div class="flex flex-col lg:flex-row gap-4">
         <!-- 검색 -->
-        <div class="flex-1">
+        <div class="flex-1 grid sm:grid-cols-2 gap-2">
           <div class="relative">
             <IconBase name="search" class="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
             <input v-model="searchQuery" type="text" placeholder="이름 검색..." class="input pl-10" />
+          </div>
+          <div class="relative">
+            <IconBase name="search" class="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            <input v-model="searchUserCode" type="text" placeholder="userCode 검색..." class="input pl-10" />
           </div>
         </div>
 
@@ -216,8 +244,15 @@ const handleCreateMember = async () => {
                       {{ member.name.charAt(0) }}
                     </span>
                   </div>
-                  <span class="font-medium text-gray-900">{{ member.name }}</span>
-                  <span v-if="!member.isActive" class="badge badge-gray">비활성</span>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                      <span class="font-medium text-gray-900">{{ member.name }}</span>
+                      <span v-if="!member.isActive" class="badge badge-gray">비활성</span>
+                    </div>
+                    <p class="text-xs text-gray-500 mt-0.5">
+                      {{ member.phone || '전화번호 없음' }} · userCode {{ member.userCode || '-' }}
+                    </p>
+                  </div>
                 </div>
               </td>
               <td class="px-4 py-3 hidden sm:table-cell">
@@ -268,6 +303,12 @@ const handleCreateMember = async () => {
             <input v-model="memberForm.name" type="text" placeholder="이름을 입력하세요" class="input" />
           </div>
 
+          <!-- 전화번호 -->
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1"> 전화번호 <span class="text-red-500">*</span> </label>
+            <input v-model="memberForm.phone" type="text" placeholder="010-1234-5678" class="input" />
+          </div>
+
           <!-- 등번호 -->
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-1"> 등번호 </label>
@@ -286,7 +327,7 @@ const handleCreateMember = async () => {
         </div>
 
         <div class="flex gap-2 mt-6">
-          <button class="btn btn-primary flex-1" :disabled="!memberForm.name.trim() || isSaving" @click="handleCreateMember">
+          <button class="btn btn-primary flex-1" :disabled="!memberForm.name.trim() || !memberForm.phone.trim() || isSaving" @click="handleCreateMember">
             {{ isSaving ? '추가 중...' : '회원 추가' }}
           </button>
           <button class="btn btn-outline flex-1" :disabled="isSaving" @click="showCreateModal = false">취소</button>

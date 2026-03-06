@@ -14,6 +14,7 @@ const member = ref<User | null>(null);
 const isLoading = ref(true);
 const isEditing = ref(false);
 const editForm = ref({
+  phone: '',
   uniformNumber: 0,
   position: '' as Position | '',
   createdAt: '',
@@ -74,6 +75,7 @@ onMounted(async () => {
 
     // 수정 폼 초기화
     editForm.value = {
+      phone: member.value.phone || '',
       uniformNumber: member.value.uniformNumber || 0,
       position: member.value.position || '',
       createdAt: member.value.createdAt ? member.value.createdAt.slice(0, 10) : '',
@@ -114,6 +116,43 @@ const refreshMemberData = async () => {
     member.value = updated;
   } catch (error) {
     console.error('Failed to refresh member data:', error);
+  }
+};
+
+const isUserCodeCopied = ref(false);
+const copiedTeamCode = ref<string | null>(null);
+
+const copyUserCode = async (userCode?: string) => {
+  const code = userCode?.trim();
+  if (!code) return;
+
+  try {
+    await navigator.clipboard.writeText(code);
+    isUserCodeCopied.value = true;
+    setTimeout(() => {
+      isUserCodeCopied.value = false;
+    }, 1200);
+  } catch (error) {
+    console.error('Failed to copy userCode:', error);
+    alert('userCode 복사에 실패했습니다.');
+  }
+};
+
+const copyTeamCode = async (teamCode?: string) => {
+  const code = teamCode?.trim();
+  if (!code) return;
+
+  try {
+    await navigator.clipboard.writeText(code);
+    copiedTeamCode.value = code;
+    setTimeout(() => {
+      if (copiedTeamCode.value === code) {
+        copiedTeamCode.value = null;
+      }
+    }, 1200);
+  } catch (error) {
+    console.error('Failed to copy teamCode:', error);
+    alert('teamCode 복사에 실패했습니다.');
   }
 };
 
@@ -166,6 +205,7 @@ const ticketStatusLabels = {
 const toggleEdit = () => {
   if (isEditing.value && member.value) {
     editForm.value = {
+      phone: member.value.phone || '',
       uniformNumber: member.value.uniformNumber || 0,
       position: member.value.position || '',
       createdAt: member.value.createdAt ? member.value.createdAt.slice(0, 10) : '',
@@ -182,6 +222,17 @@ const handleSave = async () => {
   try {
     isSaving.value = true;
     const updateData: Partial<User> = {};
+    const trimmedPhone = editForm.value.phone.trim();
+    const currentPhone = member.value.phone?.trim() || '';
+
+    if (!trimmedPhone) {
+      alert('전화번호를 입력해주세요.');
+      return;
+    }
+
+    if (trimmedPhone !== currentPhone) {
+      updateData.phone = trimmedPhone;
+    }
 
     if (editForm.value.uniformNumber !== member.value.uniformNumber) {
       updateData.uniformNumber = editForm.value.uniformNumber || undefined;
@@ -427,7 +478,18 @@ const handleToggleActiveStatus = async () => {
                 <h1 class="text-2xl font-bold text-gray-900">{{ member.name }}</h1>
                 <span class="badge badge-blue">회원</span>
               </div>
-              <p class="text-gray-500 mt-1">ID: {{ member.id }}</p>
+              <div class="mt-1 flex items-center gap-2 flex-wrap">
+                <button
+                  v-if="member.userCode"
+                  type="button"
+                  class="text-gray-500 cursor-pointer hover:text-primary-700 hover:underline"
+                  @click="copyUserCode(member.userCode)"
+                >
+                  {{ member.userCode }}
+                </button>
+                <p v-else class="text-gray-500">-</p>
+                <span v-if="isUserCodeCopied" class="text-xs text-primary-600">복사됨</span>
+              </div>
             </div>
             <button class="btn btn-outline flex items-center" @click="toggleEdit">
               <IconBase :name="isEditing ? 'x' : 'edit'" class="w-4 h-4 mr-1" />
@@ -436,7 +498,11 @@ const handleToggleActiveStatus = async () => {
           </div>
 
           <!-- 읽기 모드 -->
-          <div v-if="!isEditing" class="grid sm:grid-cols-3 gap-4 mt-6 pt-6 border-t border-gray-100">
+          <div v-if="!isEditing" class="grid sm:grid-cols-4 gap-4 mt-6 pt-6 border-t border-gray-100">
+            <div>
+              <p class="text-sm text-gray-500">전화번호</p>
+              <p class="font-medium text-gray-900 mt-1">{{ member.phone || '-' }}</p>
+            </div>
             <div>
               <p class="text-sm text-gray-500">등번호</p>
               <p class="font-medium text-gray-900 mt-1">{{ member.uniformNumber ?? '-' }}</p>
@@ -456,6 +522,15 @@ const handleToggleActiveStatus = async () => {
           <!-- 수정 모드 -->
           <div v-else class="space-y-4 mt-6 pt-6 border-t border-gray-100">
             <div class="grid sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">전화번호</label>
+                <input
+                  v-model="editForm.phone"
+                  type="text"
+                  class="w-full px-3 py-2 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                  placeholder="010-1234-5678"
+                />
+              </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1">등번호</label>
                 <input
@@ -513,6 +588,18 @@ const handleToggleActiveStatus = async () => {
                   <p class="text-sm text-gray-500 mt-1">
                     등번호 {{ teamUser.uniformNumber ?? '-' }} · {{ teamUser.position ? positionLabels[teamUser.position] : '-' }}
                   </p>
+                  <div class="mt-1 flex items-center gap-2 flex-wrap">
+                    <button
+                      v-if="teamUser.teamCode"
+                      type="button"
+                      class="text-xs text-gray-500 cursor-pointer hover:text-primary-700 hover:underline"
+                      @click="copyTeamCode(teamUser.teamCode)"
+                    >
+                      {{ teamUser.teamCode }}
+                    </button>
+                    <span v-else class="text-xs text-gray-500">-</span>
+                    <span v-if="copiedTeamCode === teamUser.teamCode" class="text-xs text-primary-600">복사됨</span>
+                  </div>
                   <p class="text-xs text-gray-400 mt-1">가입일: {{ formatDate(teamUser.joinedAt) }}</p>
                 </div>
                 <div class="w-full sm:w-auto">
@@ -588,10 +675,6 @@ const handleToggleActiveStatus = async () => {
             <div class="flex items-center justify-between">
               <span class="text-gray-600">역할</span>
               <span class="badge badge-blue">{{ member.role }}</span>
-            </div>
-            <div class="flex items-center justify-between">
-              <span class="text-gray-600">카카오 ID</span>
-              <span class="text-gray-900">{{ member.kakaoId }}</span>
             </div>
             <div class="flex items-center justify-between">
               <span class="text-gray-600">계정 상태</span>

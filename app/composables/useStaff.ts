@@ -1,4 +1,4 @@
-import type { Staff, CoachStaff, StaffStatus, StaffUpdateData, UserRole, PaginatedResponse, PageInfo } from '~/types';
+import type { Staff, CoachStaff, StaffStatus, StaffUpdateData, UserRole, PaginatedResponse, PageInfo, User } from '~/types';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query';
 
 interface StaffSearchParams {
@@ -6,6 +6,7 @@ interface StaffSearchParams {
   teamId?: number;
   role?: UserRole;
   keyword?: string;
+  userCode?: string;
   page?: number;
   size?: number;
   sort?: string;
@@ -19,6 +20,38 @@ export function useStaff() {
   const { api } = useApi();
   const queryClient = useQueryClient();
 
+  const mapCoachStaffToStaff = (coachStaff: CoachStaff, options?: { useTeamStatus?: boolean }): Staff => ({
+    id: coachStaff.userId,
+    userCode: coachStaff.userCode,
+    name: coachStaff.userName,
+    role: coachStaff.role,
+    teams: coachStaff.teams,
+    isActive: options?.useTeamStatus ? coachStaff.teams.some((team) => team.isActive) : coachStaff.isActive,
+    createdAt: coachStaff.teams[0]?.joinedAt || new Date().toISOString(),
+  });
+
+  const enrichMissingUserCodes = async (items: Staff[]): Promise<Staff[]> => {
+    const missingUserCodeIds = items.filter((item) => !item.userCode).map((item) => item.id);
+    if (missingUserCodeIds.length === 0) return items;
+
+    const detailResults = await Promise.allSettled(missingUserCodeIds.map((id) => api.get<User>(`/api/v1/users/${id}`)));
+    const userCodeById = new Map<number, string>();
+
+    detailResults.forEach((result, index) => {
+      if (result.status !== 'fulfilled') return;
+      const userCode = result.value.data?.userCode?.trim();
+      if (userCode) {
+        userCodeById.set(missingUserCodeIds[index], userCode);
+      }
+    });
+
+    if (userCodeById.size === 0) return items;
+    return items.map((item) => {
+      const enrichedCode = userCodeById.get(item.id);
+      return enrichedCode ? { ...item, userCode: enrichedCode } : item;
+    });
+  };
+
   // 스텝 목록 조회 (Vue Query)
   const useStaffQuery = (params: Ref<StaffSearchParams>) => {
     const lastUpdated = ref<Date | null>(null);
@@ -30,20 +63,15 @@ export function useStaff() {
           params: {
             teamId: params.value.teamId,
             keyword: params.value.keyword,
+            userCode: params.value.userCode,
           },
         });
 
         lastUpdated.value = new Date();
 
         // CoachStaff를 Staff 형식으로 변환
-        const staffList = data.items.map((coachStaff) => ({
-          id: coachStaff.userId,
-          name: coachStaff.userName,
-          role: coachStaff.role,
-          teams: coachStaff.teams,
-          isActive: coachStaff.isActive,
-          createdAt: coachStaff.teams[0]?.joinedAt || new Date().toISOString(),
-        }));
+        const mappedStaffList = data.items.map(mapCoachStaffToStaff);
+        const staffList = await enrichMissingUserCodes(mappedStaffList);
 
         return {
           items: staffList,
@@ -80,18 +108,13 @@ export function useStaff() {
         params: {
           teamId: params?.teamId,
           keyword: params?.keyword,
+          userCode: params?.userCode,
         },
       });
 
       // CoachStaff를 Staff 형식으로 변환
-      staffList.value = data.items.map((coachStaff) => ({
-        id: coachStaff.userId,
-        name: coachStaff.userName,
-        role: coachStaff.role,
-        teams: coachStaff.teams,
-        isActive: coachStaff.teams.some((t) => t.isActive),
-        createdAt: coachStaff.teams[0]?.joinedAt || new Date().toISOString(),
-      }));
+      const mappedStaffList = data.items.map((item) => mapCoachStaffToStaff(item, { useTeamStatus: true }));
+      staffList.value = await enrichMissingUserCodes(mappedStaffList);
       pageInfo.value = data.pageInfo;
     } catch (error) {
       console.error('Failed to load staff:', error);

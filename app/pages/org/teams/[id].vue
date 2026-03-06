@@ -42,6 +42,7 @@ const isSavingMember = ref(false);
 // 새 회원 폼
 const newMemberForm = ref({
   name: '',
+  phone: '',
   uniformNumber: undefined as number | undefined,
   position: null as Position | null,
 });
@@ -180,6 +181,24 @@ const formatDate = (dateStr: string) => {
     month: 'long',
     day: 'numeric',
   });
+};
+
+const isTeamCodeCopied = ref(false);
+
+const copyTeamCode = async (teamCode?: string) => {
+  const code = teamCode?.trim();
+  if (!code) return;
+
+  try {
+    await navigator.clipboard.writeText(code);
+    isTeamCodeCopied.value = true;
+    setTimeout(() => {
+      isTeamCodeCopied.value = false;
+    }, 1200);
+  } catch (error) {
+    console.error('Failed to copy teamCode:', error);
+    alert('teamCode 복사에 실패했습니다.');
+  }
 };
 
 // Role 텍스트
@@ -434,6 +453,7 @@ const openAddMemberModal = () => {
   selectedMemberId.value = null;
   newMemberForm.value = {
     name: '',
+    phone: '',
     uniformNumber: undefined,
     position: null,
   };
@@ -468,8 +488,16 @@ const handleAssignExistingMember = async () => {
 
 // 새 회원 생성 및 배정
 const handleCreateAndAssignMember = async () => {
-  if (!newMemberForm.value.name.trim()) {
+  const trimmedName = newMemberForm.value.name.trim();
+  const trimmedPhone = newMemberForm.value.phone.trim();
+
+  if (!trimmedName) {
     alert('이름을 입력해주세요.');
+    return;
+  }
+
+  if (!trimmedPhone) {
+    alert('전화번호를 입력해주세요.');
     return;
   }
 
@@ -480,7 +508,8 @@ const handleCreateAndAssignMember = async () => {
 
     // 1. 회원 생성
     const newMember = await createMember({
-      name: newMemberForm.value.name,
+      name: trimmedName,
+      phone: trimmedPhone,
       uniformNumber: newMemberForm.value.uniformNumber,
       position: newMemberForm.value.position || undefined,
     });
@@ -506,9 +535,9 @@ const handleCreateAndAssignMember = async () => {
 <template>
   <div class="space-y-6">
     <!-- 뒤로가기 -->
-    <NuxtLink to="/org" class="inline-flex items-center gap-1 text-gray-500 hover:text-gray-700">
+    <NuxtLink to="/org/teams" class="inline-flex items-center gap-1 text-gray-500 hover:text-gray-700">
       <IconBase name="chevron-left" class="w-5 h-5" />
-      지점 관리
+      팀 관리
     </NuxtLink>
 
     <!-- 로딩 -->
@@ -529,6 +558,18 @@ const handleCreateAndAssignMember = async () => {
             <div>
               <h1 class="text-2xl font-bold text-gray-900">{{ team.name }}</h1>
               <p class="text-gray-500 mt-1">{{ getBranchName(team.branchId || 0) }}</p>
+              <div class="mt-1 flex items-center gap-2 flex-wrap">
+                <button
+                  v-if="team.teamCode"
+                  type="button"
+                  class="text-sm text-gray-500 cursor-pointer hover:text-primary-700 hover:underline"
+                  @click="copyTeamCode(team.teamCode)"
+                >
+                  {{ team.teamCode }}
+                </button>
+                <p v-else class="text-sm text-gray-500">-</p>
+                <span v-if="isTeamCodeCopied" class="text-xs text-primary-600">복사됨</span>
+              </div>
               <p class="text-sm text-gray-400 mt-1">생성일: {{ formatDate(team.createdAt) }}</p>
             </div>
           </div>
@@ -675,7 +716,7 @@ const handleCreateAndAssignMember = async () => {
     <!-- 팀 없음 -->
     <div v-else class="card p-8 text-center">
       <p class="text-gray-500">팀 정보를 찾을 수 없습니다</p>
-      <NuxtLink to="/org" class="btn btn-primary mt-4"> 지점 관리로 </NuxtLink>
+      <NuxtLink to="/org/teams" class="btn btn-primary mt-4"> 팀 관리로 </NuxtLink>
     </div>
 
     <!-- 코치 배정 모달 -->
@@ -781,6 +822,8 @@ const handleCreateAndAssignMember = async () => {
                   <div>
                     <p class="font-medium text-gray-900">{{ member.name }}</p>
                     <p class="text-sm text-gray-500">
+                      {{ member.phone ? `전화번호 ${member.phone}` : '전화번호 없음' }}
+                      {{ member.uniformNumber || member.position ? ' · ' : '' }}
                       {{ member.uniformNumber ? `등번호 ${member.uniformNumber}` : '등번호 없음' }}
                       {{ member.position ? ` · ${positionLabels[member.position]}` : '' }}
                     </p>
@@ -808,6 +851,12 @@ const handleCreateAndAssignMember = async () => {
             <input v-model="newMemberForm.name" type="text" placeholder="이름을 입력하세요" class="input" />
           </div>
 
+          <!-- 전화번호 -->
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1"> 전화번호 <span class="text-red-500">*</span> </label>
+            <input v-model="newMemberForm.phone" type="text" placeholder="010-1234-5678" class="input" />
+          </div>
+
           <!-- 등번호 -->
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-1"> 등번호 </label>
@@ -825,7 +874,7 @@ const handleCreateAndAssignMember = async () => {
           </div>
 
           <div class="flex gap-2 mt-6">
-            <button class="btn btn-primary flex-1" :disabled="!newMemberForm.name.trim() || isSavingMember" @click="handleCreateAndAssignMember">
+            <button class="btn btn-primary flex-1" :disabled="!newMemberForm.name.trim() || !newMemberForm.phone.trim() || isSavingMember" @click="handleCreateAndAssignMember">
               {{ isSavingMember ? '생성 중...' : '생성 및 배정' }}
             </button>
             <button class="btn btn-outline flex-1" :disabled="isSavingMember" @click="showAddMemberModal = false">취소</button>
